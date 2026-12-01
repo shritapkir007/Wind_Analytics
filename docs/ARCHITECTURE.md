@@ -454,8 +454,12 @@ Asana Sections are not read: the dashboard recomputes them, and the app logs who
 
 Rules: a tracker's total is the sum of its stages (each WTG sits in one stage). Unlike the sheet's
 Summary (2121 on 26 Nov), the External total **includes Nordex Analysis and Nordex FQC** — the
-sheet's Total column sits before the Nordex columns. Trackers are never added together. A day whose
-stages are all blank/zero was not updated and is skipped; counts carry forward until the next count.
+sheet's Total column sits before the Nordex columns. Trackers are never added together. Update days (checked against the sheet on 1 Dec 2026): a day
+on which at least 4 of the 7 trackers have numbers is an update day, and every tracker's row counts on
+it, zeros included (a genuinely empty pipeline); on other days only trackers with numbers count (e.g. a
+Saturday when only Skyspecs was filled). Counts carry forward until the next count. The Priority tab's
+closing "Total" row is not a site. Verified: on 1 Dec the app's totals equal the Summary tab for every
+tracker (External differs only by Nordex, see above).
 Tables: `pipeline_counts (tracker, stage, date)`, `priority_sites`. In-app mode: leads record the
 day's counts on **Inventory** (prefilled with the last count) and manage priority sites; START FRESH
 keeps both (they are a running state, not history from the other sheets).
