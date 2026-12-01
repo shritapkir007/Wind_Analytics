@@ -21,6 +21,8 @@ const TABLE_SOURCE: Record<string, string> = {
   delivery: "Active ZV",
   targets: "Target",
   overtime: "Wind OT tracker 2026",
+  pipeline: "7 Asana tracker tabs (Wind-Inventory Count)",
+  priority: "Priority (Wind-Inventory Count)",
 };
 
 const ist = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }) : "—");

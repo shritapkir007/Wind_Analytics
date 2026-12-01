@@ -18,13 +18,19 @@ export interface PipelineRow {
 }
 
 /**
- * Daily counts per tracker and stage. A day whose stages are all blank/zero was not updated
- * (the sheet keeps a row for every day of the year), so it is skipped rather than read as an
- * empty pipeline. Days after `today` are ignored.
+ * Daily counts per tracker and stage. The sheet keeps a row for every day of the year, so an
+ * all-zero row can mean "not updated" (weekends, holidays) or "this pipeline is empty".
+ * Rule (checked against the sheet on 1 Dec 2026): a day is an update day when at least
+ * UPDATE_QUORUM of the trackers have numbers on it. On update days every tracker's row counts,
+ * zeros included; on other days only trackers with numbers count (e.g. a Saturday when only the
+ * Skyspecs tab was filled). Days after `today` are ignored.
  */
+export const UPDATE_QUORUM = 4;
+
 export function parsePipeline(tabs: Record<string, Grid>, today: string): { rows: PipelineRow[]; issues: Issue[] } {
   const rows: PipelineRow[] = [];
   const issues: Issue[] = [];
+  const perTracker: { t: (typeof TRACKERS)[number]; days: Map<string, { stage: string; count: number }[]> }[] = [];
   for (const t of TRACKERS) {
     const grid = tabs[t.tab];
     if (!grid) {
@@ -41,16 +47,28 @@ export function parsePipeline(tabs: Record<string, Grid>, today: string): { rows
     const cols = t.stages.map((s) => ({ s, c: headerIndex(header, s.header) }));
     for (const { s, c } of cols)
       if (c < 0) issues.push({ source: SRC, tab: t.tab, rowRef: "header", severity: "warning", code: "missing_stage", message: `${t.tab}: column "${s.header}" not found` });
+    const days = new Map<string, { stage: string; count: number }[]>();
     for (let r = hr + 1; r < grid.length; r++) {
       const row = grid[r] ?? [];
       const date = parseDayFirst(row[dateCol]);
       if (!date || date > today) continue;
-      const vals = cols.filter((x) => x.c >= 0).map(({ s, c }) => ({ s, n: parseNumber(row[c]) }));
-      for (const v of vals)
-        if (!v.n.ok) issues.push({ source: SRC, tab: t.tab, rowRef: `row ${r + 1}`, severity: "warning", code: "not_a_number", message: `${t.tab} row ${r + 1}: "${clean(row[cols.find((x) => x.s === v.s)!.c])}" in ${v.s.header} is not a number` });
-      if (vals.every((v) => v.n.value === 0)) continue;
-      for (const { s, n } of vals) {
-        const rec = { tracker: t.id, stage: s.id, date, count: n.value };
+      const vals = cols.filter((x) => x.c >= 0).map(({ s, c }) => {
+        const n = parseNumber(row[c]);
+        if (!n.ok) issues.push({ source: SRC, tab: t.tab, rowRef: `row ${r + 1}`, severity: "warning", code: "not_a_number", message: `${t.tab} row ${r + 1}: "${clean(row[c])}" in ${s.header} is not a number` });
+        return { stage: s.id, count: n.value };
+      });
+      days.set(date, vals);
+    }
+    perTracker.push({ t, days });
+  }
+  const filled = new Map<string, number>();
+  for (const { days } of perTracker) for (const [d, v] of days) if (v.some((x) => x.count !== 0)) filled.set(d, (filled.get(d) ?? 0) + 1);
+  for (const { t, days } of perTracker) {
+    for (const [date, vals] of days) {
+      const hasNumbers = vals.some((x) => x.count !== 0);
+      if (!hasNumbers && (filled.get(date) ?? 0) < UPDATE_QUORUM) continue;
+      for (const v of vals) {
+        const rec = { tracker: t.id, stage: v.stage, date, count: v.count };
         rows.push({ ...rec, updatedBy: null, updatedAt: null, hash: hashOf(rec) });
       }
     }
@@ -100,7 +118,7 @@ export function parsePriority(grid: Grid): PrioritySiteRow[] {
   for (let r = hr + 1; r < grid.length; r++) {
     const row = grid[r] ?? [];
     const site = get(row, c.site);
-    if (!site) continue;
+    if (!site || /^(grand )?total$/i.test(site)) continue; // the tab ends with a "Total" row
     const n = parseNumber(get(row, c.wtgs));
     const rec = {
       id: `sheet-${r + 1}`,
