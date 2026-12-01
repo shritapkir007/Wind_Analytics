@@ -1,9 +1,9 @@
 import "server-only";
 import path from "node:path";
-import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import * as schema from "./schema";
 
-export type DB = PostgresJsDatabase<typeof schema>;
+export type DB = NodePgDatabase<typeof schema>;
 
 const g = globalThis as unknown as { __windDb?: Promise<DB> };
 
@@ -12,36 +12,38 @@ const MIGRATIONS = path.join(process.cwd(), "drizzle");
 async function connect(): Promise<DB> {
   const url = process.env.DATABASE_URL;
   if (url) {
-    const { drizzle } = await import("drizzle-orm/postgres-js");
-    const { migrate } = await import("drizzle-orm/postgres-js/migrator");
-    const postgres = (await import("postgres")).default;
-    // Prepared statements off: safe with every Supabase pooler mode (session 5432 recommended).
-    // Cloud databases get an encrypted connection unless the URL already sets sslmode.
-    const host = (() => {
-      try {
-        return new URL(url).hostname;
-      } catch {
-        throw new Error("DATABASE_URL is not a valid URL. Check for spaces, a leftover [YOUR-PASSWORD], or special characters in the password.");
-      }
-    })();
-    const local = ["localhost", "127.0.0.1", "::1"].includes(host);
-    const client = postgres(url, {
-      prepare: false,
-      // Serverless: every running instance holds its own pool, and Supabase's session pooler only
-      // allows a few connections in total, so keep each instance small (override: DB_POOL_MAX).
-      max: Number(process.env.DB_POOL_MAX ?? (process.env.VERCEL ? 2 : 5)),
-      // One query per connection at a time. postgres.js otherwise pipelines up to 100 queries
-      // on a busy connection, which Supabase's transaction pooler (Supavisor) can stall on.
-      ...({ max_pipeline: 1 } as Record<string, number>), // supported at runtime, missing from the type definitions
-      connect_timeout: 15,
-      // Serverless: close idle connections quickly so a paused-then-resumed function never
-      // reuses a socket the pooler has already dropped.
-      idle_timeout: 20,
-      max_lifetime: 60 * 10,
-      onnotice: () => {},
-      ...(local || /[?&]sslmode=/.test(url) ? {} : { ssl: "require" as const }),
+    const { drizzle } = await import("drizzle-orm/node-postgres");
+    const { migrate } = await import("drizzle-orm/node-postgres/migrator");
+    const { Pool } = (await import("pg")).default;
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      throw new Error("DATABASE_URL is not a valid URL. Check for spaces, a leftover [YOUR-PASSWORD], or special characters in the password.");
+    }
+    const local = ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname);
+    // Encryption is set here, not from the URL: cloud databases are always encrypted (as before,
+    // without certificate pinning); "sslmode=disable" in the URL turns it off.
+    const sslmode = parsed.searchParams.get("sslmode");
+    parsed.searchParams.delete("sslmode");
+    const pool = new Pool({
+      connectionString: parsed.toString(),
+      ssl: local || sslmode === "disable" ? false : { rejectUnauthorized: false },
+      // Supabase's session pooler allows only pool_size (15) connections in total, shared by every
+      // running copy of every page. Keep each copy small and give idle connections back quickly.
+      max: Number(process.env.DB_POOL_MAX ?? (process.env.VERCEL ? 3 : 5)),
+      idleTimeoutMillis: Number(process.env.DB_IDLE_MS ?? 5_000),
+      connectionTimeoutMillis: 15_000,
+      maxLifetimeSeconds: 600,
     });
-    const db = drizzle(client, { schema });
+    pool.on("error", (e) => console.error("idle database connection error", e.message));
+    // Vercel pauses functions between requests; without this, a paused copy keeps its idle
+    // connections open and the pooler runs out ("EMAXCONNSESSION max clients reached").
+    if (process.env.VERCEL) {
+      const { attachDatabasePool } = await import("@vercel/functions");
+      attachDatabasePool(pool);
+    }
+    const db = drizzle(pool, { schema });
     if (process.env.DB_AUTO_MIGRATE !== "0") await migrate(db, { migrationsFolder: MIGRATIONS });
     return db;
   }
