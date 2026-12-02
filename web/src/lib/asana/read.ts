@@ -85,3 +85,8 @@ export async function readAllBoards(): Promise<{ boards: Record<string, OpenTask
   );
   return { boards, errors, tasks: Object.values(boards).reduce((a, t) => a + t.length, 0) };
 }
+
+/** Every task (open and completed) of a missed-defect board. */
+export async function readDefectBoard(b: import("./boards").DefectBoard): Promise<import("./boards").RawDefectTask[]> {
+  return all(`/tasks?project=${b.project}&opt_fields=name,created_at,completed,assignee.name,memberships.project.gid,memberships.section.name,custom_fields.gid,custom_fields.display_value`);
+}

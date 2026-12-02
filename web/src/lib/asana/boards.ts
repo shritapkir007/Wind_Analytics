@@ -139,3 +139,64 @@ export function countStages(boards: Record<string, OpenTask[]>, knownStages: Rec
     return { tracker, stage, count };
   });
 }
+
+// ---------------------------------------------------------------------------------------------
+// Missed-defect boards: every task is kept (decision 2 Dec) so the dashboard can show what was
+// logged per day / week / month / range, by analyst (= the task's assignee).
+
+export interface DefectBoard {
+  id: "missed" | "accurance_missed";
+  project: string;
+  fields: { workType?: string; severity: string; defectType: string; wtg: string };
+}
+
+export const DEFECT_BOARDS: DefectBoard[] = [
+  { id: "missed", project: "1212715157734920", fields: { workType: "1212715178638704", severity: "1212715178638690", defectType: "1212715179091642", wtg: "1212671693756596" } },
+  { id: "accurance_missed", project: "1212715159490708", fields: { severity: "1212715197615513", defectType: "1207111639051391", wtg: "1212715197615489" } },
+];
+
+export interface RawDefectTask {
+  gid: string;
+  name: string;
+  created_at: string;
+  completed: boolean;
+  assignee: { name: string } | null;
+  memberships?: { project?: { gid: string }; section?: { name: string } }[];
+  custom_fields?: { gid: string; display_value: string | null }[];
+}
+
+export interface LoggedDefect {
+  gid: string;
+  board: DefectBoard["id"];
+  name: string;
+  loggedOn: string;
+  analyst: string | null;
+  workType: string | null;
+  severity: string | null;
+  defectType: string | null;
+  wtg: string | null;
+  reviewed: boolean;
+  section: string | null;
+}
+
+/** Calendar date in India of an ISO timestamp. */
+export const istDate = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(iso));
+
+export function toLoggedDefect(b: DefectBoard, t: RawDefectTask): LoggedDefect {
+  const f = Object.fromEntries((t.custom_fields ?? []).map((c) => [c.gid, c.display_value?.trim() || null]));
+  const section = t.memberships?.find((m) => m.project?.gid === b.project)?.section?.name ?? null;
+  const clean = (s: string) => s.replace(/\s+/g, " ").trim();
+  return {
+    gid: t.gid,
+    board: b.id,
+    name: clean(t.name),
+    loggedOn: istDate(t.created_at),
+    analyst: t.assignee?.name ? clean(t.assignee.name) : null,
+    workType: b.fields.workType ? f[b.fields.workType] ?? null : null,
+    severity: f[b.fields.severity] ? f[b.fields.severity]!.replace(/^(\d)$/, "Sev $1") : null, // Accurance board stores "3"
+    defectType: f[b.fields.defectType] ?? null,
+    wtg: f[b.fields.wtg] ?? null,
+    reviewed: t.completed || norm(section ?? "") === "reviewed",
+    section,
+  };
+}

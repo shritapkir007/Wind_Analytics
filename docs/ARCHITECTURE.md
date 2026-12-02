@@ -505,3 +505,11 @@ so "awaiting review" is often 0 (correct, not an error).
 `pipelineSource` (admin switch on that card) chooses what the dashboard's pipeline cards show:
 `sheet` (default) or `asana`; with Asana, the sheet's history is kept for days before Asana was first
 read. A board that cannot be read keeps its previous counts and the sync is marked partial.
+
+### Missed defects by period (decision 2 Dec)
+Every task of *Master_Missed_Defect_Tracker_2026* and *Accurance_Missed_Defect_Tracker_2026* (open
+and completed) is stored in `asana_defects` on each sync: logged date (task creation, India date),
+**analyst = assignee**, work stage (*Work Type*), severity, defect type (multi-select: counted once per
+type), WTG, reviewed (completed or in "Reviewed"). The Dashboard card *Missed defects logged* shows
+Today / This week (Monday–today) / This month / a date range, with totals, "awaiting review",
+breakdowns by analyst, stage, severity and type, and the list with links to Asana.

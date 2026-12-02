@@ -337,3 +337,23 @@ export const asanaCounts = pgTable(
   },
   (t) => [primaryKey({ columns: [t.tracker, t.stage, t.date] }), index("asana_date_idx").on(t.date)],
 );
+
+/** Every task of the missed-defect boards (decision 2 Dec: logged per day/week/month, analyst = assignee). */
+export const asanaDefects = pgTable(
+  "asana_defects",
+  {
+    gid: text("gid").notNull(),
+    board: text("board").notNull(), // missed | accurance_missed
+    name: text("name").notNull(),
+    loggedOn: d("logged_on").notNull(), // IST date the task was created in Asana
+    analyst: text("analyst"), // assignee
+    workType: text("work_type"),
+    severity: text("severity"),
+    defectType: text("defect_type"),
+    wtg: text("wtg"),
+    reviewed: boolean("reviewed").notNull(),
+    section: text("section"),
+    syncedAt: ts("synced_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.board, t.gid] }), index("asana_defects_logged_idx").on(t.board, t.loggedOn)],
+);
