@@ -495,6 +495,12 @@ wins). Rules live in `web/src/lib/asana/boards.ts`:
 Tasks in sections no rule covers are stored as `_unsorted` (and pipeline/QI tasks of other inspection
 types as diagnostics) so they show in the comparison instead of disappearing.
 
+**Like-for-like comparison (fixed 2 Dec).** The team counts the sheet around 09:30 IST, but the app
+reads Asana all day. Each day's row keeps `count` (latest read) and `morning_count` (first read at or
+after `ASANA_MORNING_AT`, default 09:30 IST); the comparison uses the morning count and shows the latest
+alongside. Note: on the two missed-defect boards, handled tasks stay *open* in the "Reviewed" section,
+so "awaiting review" is often 0 (correct, not an error).
+
 **Rollout.** Data Sources shows *Asana vs Inventory sheet* per tracker and stage. Settings key
 `pipelineSource` (admin switch on that card) chooses what the dashboard's pipeline cards show:
 `sheet` (default) or `asana`; with Asana, the sheet's history is kept for days before Asana was first

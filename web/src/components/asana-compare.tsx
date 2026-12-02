@@ -16,7 +16,7 @@ export async function AsanaCompareCard({ today, configured, lastError, admin }: 
     <Card className="mb-6" id="asana">
       <CardHeader
         title="Asana vs Inventory sheet"
-        subtitle={configured ? `Open Asana tasks counted on every sync · last read ${ist(cmp.lastRead)}` : "ASANA_TOKEN is not set in Vercel, so Asana is not read yet."}
+        subtitle={configured ? `Open Asana tasks counted on every sync · last read ${ist(cmp.lastRead)} · compared with the sheet at the first count after ${process.env.ASANA_MORNING_AT ?? "09:30"} IST, when the team counts` : "ASANA_TOKEN is not set in Vercel, so Asana is not read yet."}
         actions={configured ? (lastError ? <Badge tone="warning">Partly read</Badge> : cmp.lastRead ? <Badge tone="good">Reading Asana</Badge> : <Badge>Waiting for the first sync</Badge>) : <Badge tone="warning">Not connected</Badge>}
       />
       <CardBody>
@@ -41,14 +41,18 @@ export async function AsanaCompareCard({ today, configured, lastError, admin }: 
                     {diff != null && <Badge tone={diff === 0 ? "good" : "warning"}>{diff === 0 ? "match" : `${diff > 0 ? "+" : ""}${diff}`}</Badge>}
                   </span>
                 </summary>
-                <p className="mt-1 text-[11.5px] text-muted">Sheet counted {t.sheetDate ? fmtDate(t.sheetDate, true) : "—"} · Asana read {ist(t.asanaAt)}</p>
+                <p className="mt-1 text-[11.5px] text-muted">
+                  Sheet counted {t.sheetDate ? fmtDate(t.sheetDate, true) : "—"} · Asana {t.basis === "morning" ? "morning count" : "read"} {ist(t.asanaAt)}
+                  {t.basis === "morning" && t.asanaNowTotal != null ? ` · now ${n(t.asanaNowTotal)}` : t.basis === "latest" ? " (no morning count yet: compared with the latest read)" : ""}
+                </p>
                 <table className="mt-2 w-full text-[12.5px]">
                   <thead className="text-left text-[11.5px] text-muted">
                     <tr>
                       <th className="py-1 font-medium">Stage</th>
-                      <th className="py-1 text-right font-medium">Asana</th>
+                      <th className="py-1 text-right font-medium">{t.basis === "morning" ? "Asana (morning)" : "Asana"}</th>
                       <th className="py-1 text-right font-medium">Sheet</th>
                       <th className="py-1 text-right font-medium">Diff</th>
+                      {t.basis === "morning" && <th className="py-1 text-right font-medium">Asana now</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -60,6 +64,7 @@ export async function AsanaCompareCard({ today, configured, lastError, admin }: 
                           <td className="tnum py-1 text-right">{n(r.asana)}</td>
                           <td className="tnum py-1 text-right">{n(r.sheet)}</td>
                           <td className={`tnum py-1 text-right ${d ? "font-medium text-serious" : "text-muted"}`}>{d == null ? "" : d === 0 ? "0" : `${d > 0 ? "+" : ""}${d}`}</td>
+                          {t.basis === "morning" && <td className="tnum py-1 text-right text-ink-2">{n(r.now)}</td>}
                         </tr>
                       );
                     })}

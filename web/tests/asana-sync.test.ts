@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 process.env.PGLITE_DIR = ":memory:";
 process.env.APP_TODAY = "2026-12-02";
 process.env.ASANA_TOKEN = "test-token";
+process.env.ASANA_MORNING_AT = "99:99"; // morning count time not reached yet
 
 const { BOARDS } = await import("@/lib/asana/boards");
 const { getDb, schema } = await import("@/lib/db");
@@ -65,12 +66,23 @@ describe("reading Asana", () => {
     expect(BOARDS).toHaveLength(8);
   });
 
-  it("replaces the day's earlier count on the next sync", async () => {
-    SECTIONS["1213956782776996"][1][1] = 200;
+  it("replaces the day's earlier count on the next sync and keeps the first count after the morning time", async () => {
     const db = await getDb();
+    const sky = async () => (await db.select().from(schema.asanaCounts)).filter((x) => x.tracker === "skyspecs" && x.stage === "in_progress");
+    expect((await sky())[0]).toMatchObject({ count: 230, morningCount: null });
+    process.env.ASANA_MORNING_AT = "00:00"; // morning time reached
+    SECTIONS["1213956782776996"][1][1] = 200;
     await syncAsana(db);
-    const rows = await db.select().from(schema.asanaCounts);
-    expect(rows.filter((x) => x.tracker === "skyspecs" && x.stage === "in_progress").map((x) => x.count)).toEqual([200]);
+    expect(await sky()).toMatchObject([{ count: 200, morningCount: 200 }]);
+    SECTIONS["1213956782776996"][1][1] = 190; // work done later in the day
+    await syncAsana(db);
+    expect(await sky()).toMatchObject([{ count: 190, morningCount: 200 }]);
+  });
+
+  it("checks the morning time in India time", async () => {
+    const { morningReached } = await import("@/lib/asana/store");
+    expect(morningReached(new Date("2026-12-02T03:59:00Z"), "09:30")).toBe(false); // 09:29 IST
+    expect(morningReached(new Date("2026-12-02T04:00:00Z"), "09:30")).toBe(true); // 09:30 IST
   });
 });
 
@@ -89,18 +101,19 @@ describe("parallel run and switch", () => {
 
     const cmp = await compareSources("2026-12-02");
     const sky = cmp.trackers.find((t) => t.tracker.id === "skyspecs")!;
-    expect(sky).toMatchObject({ asanaTotal: 298, sheetTotal: 308, sheetDate: "2026-12-01" });
-    expect(sky.rows.find((r) => r.stage === "in_progress")).toMatchObject({ asana: 200, sheet: 210 });
+    // compared at the morning count (200), latest (190) shown alongside
+    expect(sky).toMatchObject({ basis: "morning", asanaTotal: 298, asanaNowTotal: 288, sheetTotal: 308, sheetDate: "2026-12-01" });
+    expect(sky.rows.find((r) => r.stage === "in_progress")).toMatchObject({ asana: 200, now: 190, sheet: 210 });
     const zdtDp = cmp.trackers.find((t) => t.tracker.id === "zdt_dp")!;
     expect(zdtDp.rows.find((r) => r.stage === "pending_upload")).toMatchObject({ asana: 25, sheet: null }); // new from Asana
-    expect(zdtDp.rows.find((r) => r.stage === "_unsorted")).toMatchObject({ asana: 4 });
+    expect(zdtDp.rows.find((r) => r.stage === "_unsorted")).toMatchObject({ now: 4 });
     expect(zdtDp.asanaTotal).toBe(106); // diagnostics are not added to totals
 
     // default: the sheet
     expect((await pipelineView("2026-12-02", 60)).find((v) => v.tracker.id === "skyspecs")).toMatchObject({ asOf: "2026-12-01", total: 308 });
     // switched: Asana for today, the sheet's history before the first Asana day
     const live = (await pipelineView("2026-12-02", 60, "asana")).find((v) => v.tracker.id === "skyspecs")!;
-    expect(live).toMatchObject({ asOf: "2026-12-02", total: 298, prevDate: "2026-12-01", prevTotal: 308, updatedBy: "Asana" });
+    expect(live).toMatchObject({ asOf: "2026-12-02", total: 288, prevDate: "2026-12-01", prevTotal: 308, updatedBy: "Asana" });
     expect(live.series.map((p) => p.date)).toEqual(["2026-11-30", "2026-12-01", "2026-12-02"]);
     expect(live.stages.some((s) => s.id.startsWith("_"))).toBe(false);
 

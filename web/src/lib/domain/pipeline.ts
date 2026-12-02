@@ -88,7 +88,10 @@ export async function asanaPanelsView(today: string, days = 60) {
 export interface CompareRow {
   stage: string;
   label: string;
+  /** Asana count compared with the sheet: the morning count when there is one, else the latest. */
   asana: number | null;
+  /** Latest Asana count of the day. */
+  now: number | null;
   sheet: number | null;
 }
 export interface CompareTracker {
@@ -97,7 +100,10 @@ export interface CompareTracker {
   sheetDate: string | null;
   rows: CompareRow[];
   asanaTotal: number | null;
+  asanaNowTotal: number | null;
   sheetTotal: number | null;
+  /** "morning": compared at the morning count time (like the sheet); "latest": no morning count yet. */
+  basis: "morning" | "latest";
 }
 
 /** Parallel run: latest Asana count next to the latest Inventory-sheet count, per tracker and stage. */
@@ -117,15 +123,21 @@ export async function compareSources(today: string): Promise<{ trackers: Compare
     const a = latest(asana, t.id);
     const sh = latest(sheet, t.id);
     const extra = a.rows.filter((r) => r.stage.startsWith("_")).map((r) => r.stage);
+    const basis: "morning" | "latest" = a.rows.length > 0 && a.rows.some((r) => r.morningAt) ? "morning" : "latest";
+    const val = (r: (typeof a.rows)[number] | undefined) => (basis === "morning" ? (r?.morningCount ?? 0) : (r?.count ?? 0));
     const rows: CompareRow[] = [...t.stages.map((s) => ({ id: s.id, label: s.label })), ...extra.map((id) => ({ id, label: id === "_unsorted" ? "Not in a counted section" : id }))].map(({ id, label }) => ({
       stage: id,
       label,
-      asana: a.date ? (a.rows.find((r) => r.stage === id)?.count ?? 0) : null,
+      asana: a.date ? val(a.rows.find((r) => r.stage === id)) : null,
+      now: a.date ? (a.rows.find((r) => r.stage === id)?.count ?? 0) : null,
       sheet: sh.date && t.stages.some((s) => s.id === id && s.header) ? (sh.rows.find((r) => r.stage === id)?.count ?? 0) : null,
     }));
-    const sum = (k: "asana" | "sheet") => (rows.some((r) => r[k] != null) ? rows.filter((r) => !r.stage.startsWith("_")).reduce((x, r) => x + (r[k] ?? 0), 0) : null);
-    const capturedAt = a.rows.reduce<string | null>((m, r) => (!m || r.capturedAt > m ? r.capturedAt : m), null);
-    return { tracker: t, asanaAt: capturedAt, sheetDate: sh.date, rows, asanaTotal: sum("asana"), sheetTotal: sum("sheet") };
+    const sum = (k: "asana" | "sheet" | "now") => (rows.some((r) => r[k] != null) ? rows.filter((r) => !r.stage.startsWith("_")).reduce((x, r) => x + (r[k] ?? 0), 0) : null);
+    const capturedAt = a.rows.reduce<string | null>((m, r) => {
+      const at = basis === "morning" ? r.morningAt : r.capturedAt;
+      return at && (!m || at > m) ? at : m;
+    }, null);
+    return { tracker: t, asanaAt: capturedAt, sheetDate: sh.date, rows, asanaTotal: sum("asana"), asanaNowTotal: sum("now"), sheetTotal: sum("sheet"), basis };
   });
   const lastDay = asana.reduce<string | null>((m, r) => (!m || r.date > m ? r.date : m), null);
   const diagnostics = asana.filter((r) => r.date === lastDay && (r.tracker === "pipeline" || r.tracker === "qi") && r.count > 0).map((r) => ({ tracker: r.tracker, stage: r.stage, count: r.count }));

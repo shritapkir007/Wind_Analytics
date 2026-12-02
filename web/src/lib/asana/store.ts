@@ -6,9 +6,16 @@ import { TRACKERS } from "../pipeline";
 import { countStages } from "./boards";
 import { asanaConfigured, readAllBoards } from "./read";
 
+/** The team counts the Inventory sheet around 09:30 IST; the first Asana count after this is kept for the comparison. */
+export function morningReached(now = new Date(), at = process.env.ASANA_MORNING_AT ?? "09:30"): boolean {
+  const hm = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false }).format(now);
+  return hm >= at;
+}
+
 /**
- * Read the Asana boards and store today's open-task counts per tracker stage (the day's latest count
- * replaces earlier ones). Boards that could not be read keep their previous rows.
+ * Read the Asana boards and store today's open-task counts per tracker stage. `count` is the latest
+ * count of the day; `morningCount` is the first count at or after the morning count time and is kept.
+ * Boards that could not be read keep their previous rows.
  */
 export async function syncAsana(db: DB): Promise<{ read: number; inserted: number; updated: number; deleted: number; error?: string } | null> {
   if (!asanaConfigured()) return null;
@@ -17,10 +24,25 @@ export async function syncAsana(db: DB): Promise<{ read: number; inserted: numbe
   const known = Object.fromEntries(TRACKERS.map((t) => [t.id, t.stages.map((s) => s.id)]));
   const counts = countStages(boards, known);
   const at = nowIso();
+  const morning = morningReached();
   const trackers = [...new Set(counts.map((c) => c.tracker))];
   await db.transaction(async (tx) => {
-    for (const t of trackers) await tx.delete(schema.asanaCounts).where(and(eq(schema.asanaCounts.tracker, t), eq(schema.asanaCounts.date, today)));
-    if (counts.length) await tx.insert(schema.asanaCounts).values(counts.map((c) => ({ ...c, date: today, capturedAt: at })));
+    const kept = new Map<string, { morningCount: number | null; morningAt: string | null }>();
+    for (const t of trackers) {
+      const where = and(eq(schema.asanaCounts.tracker, t), eq(schema.asanaCounts.date, today));
+      for (const r of await tx.select().from(schema.asanaCounts).where(where)) if (r.morningCount != null) kept.set(`${r.tracker}|${r.stage}`, { morningCount: r.morningCount, morningAt: r.morningAt });
+      await tx.delete(schema.asanaCounts).where(where);
+    }
+    // once any stage of a tracker has its morning count, the tracker's morning snapshot is complete
+    const trackerHasMorning = new Set([...kept.keys()].map((k) => k.split("|")[0]));
+    if (counts.length)
+      await tx.insert(schema.asanaCounts).values(
+        counts.map((c) => {
+          const k = kept.get(`${c.tracker}|${c.stage}`);
+          const m = k ?? (morning && !trackerHasMorning.has(c.tracker) ? { morningCount: c.count, morningAt: at } : trackerHasMorning.has(c.tracker) ? { morningCount: 0, morningAt: null } : { morningCount: null, morningAt: null });
+          return { ...c, date: today, capturedAt: at, ...m };
+        }),
+      );
   });
   const err = Object.values(errors).join("; ");
   return { read: tasks, inserted: counts.length, updated: 0, deleted: 0, ...(err ? { error: err } : {}) };
