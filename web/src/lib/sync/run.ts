@@ -8,6 +8,16 @@ import { reconcile } from "./reconcile";
 import { applyDiff, type DiffStats } from "./apply";
 import { refreshAlerts } from "../domain/alerts";
 import { getDataMode, rebuildCalendar } from "../entry/store";
+import { syncAsana } from "../asana/store";
+
+/** Asana counts never fail a sync: a problem is recorded in the stats as an error. */
+async function asanaStats(db: Awaited<ReturnType<typeof getDb>>) {
+  try {
+    return await syncAsana(db);
+  } catch (e) {
+    return { read: 0, inserted: 0, updated: 0, deleted: 0, error: shortDbError(e) };
+  }
+}
 
 export interface SyncResult {
   runId: number;
@@ -34,7 +44,8 @@ export async function runSync(opts: {
     const [run] = await db.insert(schema.syncRuns).values({ mode: opts.mode, trigger: opts.trigger, triggeredBy: opts.triggeredBy ?? null, startedAt: started, status: "running" }).returning({ id: schema.syncRuns.id });
     try {
       const n = await rebuildCalendar({}, db);
-      const stats = { calendar: { read: n, inserted: n, updated: 0, deleted: 0 } };
+      const asana = await asanaStats(db);
+      const stats: SyncResult["stats"] = { calendar: { read: n, inserted: n, updated: 0, deleted: 0 }, ...(asana ? { asana } : {}) };
       await db.update(schema.syncRuns).set({ status: "success", finishedAt: nowIso(), stats, error: null }).where(eq(schema.syncRuns.id, run.id));
       try {
         await refreshAlerts();
@@ -107,6 +118,9 @@ export async function runSync(opts: {
         stats.references = { read: refs.length, inserted: 0, updated: 0, deleted: 0, error: shortDbError(e) };
       }
     }
+
+    const asana = await asanaStats(db);
+    if (asana) stats.asana = asana;
 
     for (let i = 0; i < issues.length; i += 1000)
       await db.insert(schema.syncIssues).values(issues.slice(i, i + 1000).map((x) => ({ runId: run.id, source: x.source, tab: x.tab, rowRef: x.rowRef, severity: x.severity, code: x.code, message: x.message })));

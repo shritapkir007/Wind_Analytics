@@ -102,3 +102,18 @@ test("home opens the one-page dashboard with the inventory pipeline", async ({ p
   await expect(page.getByText("Crookwell 2")).toBeVisible(); // open priority site from the sheet
   await expect(page.getByText("Foard City")).toHaveCount(0); // completed sites are not shown
 });
+
+test("Asana parallel run: comparison on Data Sources and the admin switch both ways", async ({ page }) => {
+  page.on("dialog", (d) => d.accept());
+  await page.goto("/data-sources");
+  await expect(page.getByRole("heading", { name: "Asana vs Inventory sheet" })).toBeVisible();
+  await expect(page.getByText("Dashboard pipeline cards use:")).toContainText("Inventory sheet");
+  await page.getByRole("button", { name: "Switch the dashboard to Asana" }).click();
+  await expect(page.getByText("Dashboard pipeline cards use:")).toContainText("Asana (live)", { timeout: 30_000 });
+  await page.goto("/dashboard");
+  await expect(page.getByRole("link", { name: "Live from Asana" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Quality & audit" })).toBeVisible();
+  await page.goto("/data-sources");
+  await page.getByRole("button", { name: "Switch back to the Inventory sheet" }).click();
+  await expect(page.getByText("Dashboard pipeline cards use:")).toContainText("Inventory sheet", { timeout: 30_000 });
+});

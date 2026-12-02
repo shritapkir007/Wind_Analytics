@@ -6,7 +6,8 @@ import { getDb, schema } from "@/lib/db";
 import { getDataset } from "@/lib/domain/dataset";
 import { addDays, fmtDate, monthStart } from "@/lib/domain/dates";
 import { dayStatus, deliverySummary, headcount, latestOutputDay, outputSummary, submissionsInScope, teamPerformance, teamTotals, upcomingLeave } from "@/lib/domain/metrics";
-import { pipelineView, prioritySites } from "@/lib/domain/pipeline";
+import { asanaPanelsView, pipelineView, prioritySites } from "@/lib/domain/pipeline";
+import { getPipelineSource } from "@/lib/domain/settings";
 import { canApproveFor, getDataMode, whoAmI } from "@/lib/entry/store";
 import { FAMILIES } from "@/lib/processes";
 import { isDone } from "@/lib/pipeline";
@@ -27,8 +28,10 @@ export default async function Dashboard() {
   const today = ds.today;
   const month = { from: monthStart(today), to: today };
   const db = await getDb();
-  const [pipeline, sites, openAlerts] = await Promise.all([
-    pipelineView(today),
+  const source = await getPipelineSource();
+  const [pipeline, panels, sites, openAlerts] = await Promise.all([
+    pipelineView(today, 60, source),
+    asanaPanelsView(today),
     prioritySites(),
     db.select().from(schema.alerts).where(isNull(schema.alerts.resolvedAt)),
   ]);
@@ -105,12 +108,34 @@ export default async function Dashboard() {
       </section>
 
       {/* ---------------- pipeline ---------------- */}
-      <SectionTitle aside={<Link href="/inventory#pipeline" className="text-accent hover:underline">{mode === "app" ? "Update counts" : "How it's counted"}</Link>}>Inventory pipeline</SectionTitle>
+      <SectionTitle
+        aside={
+          source === "asana" ? (
+            <Link href="/data-sources#asana" className="text-accent hover:underline">Live from Asana</Link>
+          ) : (
+            <Link href="/inventory#pipeline" className="text-accent hover:underline">{mode === "app" ? "Update counts" : "How it's counted"}</Link>
+          )
+        }
+      >
+        Inventory pipeline
+      </SectionTitle>
       {pipeline.every((p) => !p.asOf) ? (
         <Empty title="No pipeline counts yet">{mode === "app" ? "Leads record the daily count per tracker on the Inventory page." : "Counts are read from the Wind-Inventory Count sheet on every sync."}</Empty>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {GROUPS.flatMap((g) => pipeline.filter((p) => p.tracker.group === g)).map((v) => (
+            <TrackerCard key={v.tracker.id} v={v} today={today} />
+          ))}
+        </div>
+      )}
+
+      {/* ---------------- quality & audit (Asana only) ---------------- */}
+      <SectionTitle aside={<Link href="/data-sources#asana" className="text-accent hover:underline">From Asana</Link>}>Quality &amp; audit</SectionTitle>
+      {panels.every((p) => !p.asOf) ? (
+        <Empty title="Waiting for Asana">Critical damages and missed defects appear here after the first sync that reads Asana (ASANA_TOKEN in Vercel).</Empty>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {panels.map((v) => (
             <TrackerCard key={v.tracker.id} v={v} today={today} />
           ))}
         </div>

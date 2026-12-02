@@ -2,7 +2,8 @@ import "server-only";
 import { asc, desc, gte } from "drizzle-orm";
 import { getDb, schema } from "../db";
 import { addDays } from "./dates";
-import { TRACKERS, isDone, type Tracker } from "../pipeline";
+import { getPipelineSource, type PipelineSource } from "./settings";
+import { SHEET_TRACKERS, TRACKERS, isDone, type Tracker } from "../pipeline";
 
 export interface StageView {
   id: string;
@@ -29,8 +30,8 @@ export interface TrackerView {
 type Row = typeof schema.pipelineCounts.$inferSelect;
 
 /** Pure: build the per-tracker view from count rows (any order). */
-export function buildPipeline(rows: Row[], today: string): TrackerView[] {
-  return TRACKERS.map((t) => {
+export function buildPipeline(rows: Row[], today: string, trackers: Tracker[] = SHEET_TRACKERS): TrackerView[] {
+  return trackers.map((t) => {
     const mine = rows.filter((r) => r.tracker === t.id && r.date <= today);
     const dates = [...new Set(mine.map((r) => r.date))].sort();
     const asOf = dates.at(-1) ?? null;
@@ -56,10 +57,80 @@ export function buildPipeline(rows: Row[], today: string): TrackerView[] {
   });
 }
 
-export async function pipelineView(today: string, days = 60) {
+/** Asana counts in the shape of pipeline rows ("_…" diagnostic stages left out). */
+async function asanaRows(since: string): Promise<Row[]> {
   const db = await getDb();
-  const rows = await db.select().from(schema.pipelineCounts).where(gte(schema.pipelineCounts.date, addDays(today, -days))).orderBy(asc(schema.pipelineCounts.date));
-  return buildPipeline(rows, today);
+  const rows = await db.select().from(schema.asanaCounts).where(gte(schema.asanaCounts.date, since));
+  return rows.filter((r) => !r.stage.startsWith("_")).map((r) => ({ tracker: r.tracker, stage: r.stage, date: r.date, count: r.count, updatedBy: "Asana", updatedAt: r.capturedAt, hash: "" }));
+}
+
+/**
+ * The pipeline cards. Source "sheet": Inventory sheet / in-app counts. Source "asana": Asana counts,
+ * with the sheet's history kept for the days before Asana was first read.
+ */
+export async function pipelineView(today: string, days = 60, source?: PipelineSource) {
+  const db = await getDb();
+  const since = addDays(today, -days);
+  const sheet = await db.select().from(schema.pipelineCounts).where(gte(schema.pipelineCounts.date, since)).orderBy(asc(schema.pipelineCounts.date));
+  if ((source ?? (await getPipelineSource())) !== "asana") return buildPipeline(sheet, today);
+  const asana = (await asanaRows(since)).filter((r) => SHEET_TRACKERS.some((t) => t.id === r.tracker));
+  const firstAsana = new Map<string, string>();
+  for (const r of asana) if (!firstAsana.has(r.tracker) || r.date < firstAsana.get(r.tracker)!) firstAsana.set(r.tracker, r.date);
+  const history = sheet.filter((r) => !firstAsana.has(r.tracker) || r.date < firstAsana.get(r.tracker)!);
+  return buildPipeline([...history, ...asana], today);
+}
+
+/** Quality & audit boards (Asana only). */
+export async function asanaPanelsView(today: string, days = 60) {
+  return buildPipeline(await asanaRows(addDays(today, -days)), today, TRACKERS.filter((t) => t.source === "asana"));
+}
+
+export interface CompareRow {
+  stage: string;
+  label: string;
+  asana: number | null;
+  sheet: number | null;
+}
+export interface CompareTracker {
+  tracker: Tracker;
+  asanaAt: string | null;
+  sheetDate: string | null;
+  rows: CompareRow[];
+  asanaTotal: number | null;
+  sheetTotal: number | null;
+}
+
+/** Parallel run: latest Asana count next to the latest Inventory-sheet count, per tracker and stage. */
+export async function compareSources(today: string): Promise<{ trackers: CompareTracker[]; diagnostics: { tracker: string; stage: string; count: number }[]; lastRead: string | null }> {
+  const db = await getDb();
+  const since = addDays(today, -30);
+  const [asana, sheet] = await Promise.all([
+    db.select().from(schema.asanaCounts).where(gte(schema.asanaCounts.date, since)),
+    db.select().from(schema.pipelineCounts).where(gte(schema.pipelineCounts.date, since)),
+  ]);
+  const latest = <T extends { tracker: string; date: string }>(rows: T[], tracker: string) => {
+    const mine = rows.filter((r) => r.tracker === tracker);
+    const d = mine.reduce<string | null>((m, r) => (!m || r.date > m ? r.date : m), null);
+    return { date: d, rows: mine.filter((r) => r.date === d) };
+  };
+  const trackers = SHEET_TRACKERS.map((t) => {
+    const a = latest(asana, t.id);
+    const sh = latest(sheet, t.id);
+    const extra = a.rows.filter((r) => r.stage.startsWith("_")).map((r) => r.stage);
+    const rows: CompareRow[] = [...t.stages.map((s) => ({ id: s.id, label: s.label })), ...extra.map((id) => ({ id, label: id === "_unsorted" ? "Not in a counted section" : id }))].map(({ id, label }) => ({
+      stage: id,
+      label,
+      asana: a.date ? (a.rows.find((r) => r.stage === id)?.count ?? 0) : null,
+      sheet: sh.date && t.stages.some((s) => s.id === id && s.header) ? (sh.rows.find((r) => r.stage === id)?.count ?? 0) : null,
+    }));
+    const sum = (k: "asana" | "sheet") => (rows.some((r) => r[k] != null) ? rows.filter((r) => !r.stage.startsWith("_")).reduce((x, r) => x + (r[k] ?? 0), 0) : null);
+    const capturedAt = a.rows.reduce<string | null>((m, r) => (!m || r.capturedAt > m ? r.capturedAt : m), null);
+    return { tracker: t, asanaAt: capturedAt, sheetDate: sh.date, rows, asanaTotal: sum("asana"), sheetTotal: sum("sheet") };
+  });
+  const lastDay = asana.reduce<string | null>((m, r) => (!m || r.date > m ? r.date : m), null);
+  const diagnostics = asana.filter((r) => r.date === lastDay && (r.tracker === "pipeline" || r.tracker === "qi") && r.count > 0).map((r) => ({ tracker: r.tracker, stage: r.stage, count: r.count }));
+  const lastRead = asana.reduce<string | null>((m, r) => (!m || r.capturedAt > m ? r.capturedAt : m), null);
+  return { trackers, diagnostics, lastRead };
 }
 
 /** Counts saved for a day, or else the latest earlier day per tracker (used to prefill entry). */
@@ -67,7 +138,7 @@ export async function countsForEntry(date: string) {
   const db = await getDb();
   const rows = await db.select().from(schema.pipelineCounts).where(gte(schema.pipelineCounts.date, addDays(date, -45)));
   const out: Record<string, { from: string | null; counts: Record<string, number> }> = {};
-  for (const t of TRACKERS) {
+  for (const t of SHEET_TRACKERS) {
     const mine = rows.filter((r) => r.tracker === t.id && r.date <= date);
     const from = [...new Set(mine.map((r) => r.date))].sort().at(-1) ?? null;
     out[t.id] = { from, counts: Object.fromEntries(mine.filter((r) => r.date === from).map((r) => [r.stage, r.count])) };

@@ -98,3 +98,15 @@ export async function addUser(_: { ok: boolean; error?: string }, fd: FormData) 
     return { ok: false, error: (e as Error).message };
   }
 }
+
+/** Parallel run → switch: where the dashboard's pipeline cards come from (admin). */
+export async function setPipelineSource(source: "sheet" | "asana") {
+  const user = await requireRole("admin");
+  if (source !== "sheet" && source !== "asana") return { ok: false, error: "Unknown source" };
+  const { savePipelineSource } = await import("@/lib/domain/settings");
+  await savePipelineSource(source, user.email);
+  const db = await getDb();
+  await db.insert(schema.auditEvents).values({ at: nowIso(), actor: user.email, entity: "settings", entityId: "pipelineSource", action: `set to ${source}`, detail: null });
+  revalidatePath("/", "layout");
+  return { ok: true };
+}

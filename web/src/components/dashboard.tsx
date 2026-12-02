@@ -10,6 +10,7 @@ export const GROUP_COLOR: Record<string, string> = {
   "Internal Blade": "var(--s2)",
   "Zero Down Time": "var(--s3)",
   Uploads: "var(--s7)",
+  "Quality & audit": "var(--s5)",
 };
 
 const n = (v: number) => v.toLocaleString("en-IN", { maximumFractionDigits: 1 });

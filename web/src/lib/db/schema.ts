@@ -318,3 +318,19 @@ export const prioritySites = pgTable("priority_sites", {
   updatedAt: ts("updated_at"),
   hash: text("hash").notNull(),
 });
+
+/**
+ * Open Asana tasks per tracker stage, counted on each sync (decision 2 Dec). One row per day: the
+ * day's latest count overwrites earlier ones. "_unsorted" counts tasks in sections no rule covers.
+ */
+export const asanaCounts = pgTable(
+  "asana_counts",
+  {
+    tracker: text("tracker").notNull(),
+    stage: text("stage").notNull(),
+    date: d("date").notNull(),
+    count: doublePrecision("count").notNull(),
+    capturedAt: ts("captured_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.tracker, t.stage, t.date] }), index("asana_date_idx").on(t.date)],
+);

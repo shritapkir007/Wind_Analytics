@@ -473,3 +473,29 @@ just long enough to close idle connections before it is paused. Each copy opens 
 connections (`DB_POOL_MAX`) and closes idle ones after 5 s (`DB_IDLE_MS`). Measured locally: 5
 connections while six pages load at once, 0 eight seconds later. Cloud connections are encrypted;
 `sslmode=disable` in `DATABASE_URL` turns that off.
+
+## 14. Asana as the source of the pipeline (decision 2 Dec 2026)
+
+The Inventory sheet's tracker tabs are manual daily counts of Asana sections. The app now reads Asana
+directly (read-only, personal access token in `ASANA_TOKEN`) on every sync, counts **open top-level
+tasks** per stage and stores one row per tracker/stage/day in `asana_counts` (the day's latest count
+wins). Rules live in `web/src/lib/asana/boards.ts`:
+
+| Tracker | Asana board | Rule |
+|---|---|---|
+| External / Internal / ZDT Blade | Wind Analysis Pipeline | sections Prescreen / Analysis / FQC, split by *Inspection Type - Wind*. External Analysis by *Analysis Team_W* (Zeitview → ZV Analysis, Accurance, Vindson); Client contains "Nordex" → Nordex Analysis / Nordex FQC |
+| Quality Issues (all three) + External QIs | Wind – Quality Issues | by *Inspection Type*; stages Engineering – Needs Review, Ops – Action Needed, Product Related, Resolved/Reviewed Ready for Analysis, **Awaiting Recapture/Reupload** (own stage); Duplicate/Cancelled not counted |
+| Internal Data Process | Internals Holding Queue | Pending Upload, Data Available in G-Drive, Pre-Processing, Pilot Uploader |
+| ZDT Data Process | ZDT Holding Queue | **Pending Upload** (new), Pre-Processing, Pilot Uploader |
+| ZV–Skyspecs | ZV-Skyspecs- GE Upload Tracker | Yet to Upload Data, In Progress, Issue/Error (Uploaded = done) |
+| Critical Damages *(new panel)* | Critical Damages – Wind | Needs review, Notify customer |
+| Missed Defects *(new panel)* | Master_Missed_Defect_Tracker_2026 | Prescreen / Analysis / FQC Missed Checkpoints |
+| Accurance Missed *(new panel)* | Accurance_Missed_Defect_Tracker_2026 | Yet_To_Be_Reviewed |
+
+Tasks in sections no rule covers are stored as `_unsorted` (and pipeline/QI tasks of other inspection
+types as diagnostics) so they show in the comparison instead of disappearing.
+
+**Rollout.** Data Sources shows *Asana vs Inventory sheet* per tracker and stage. Settings key
+`pipelineSource` (admin switch on that card) chooses what the dashboard's pipeline cards show:
+`sheet` (default) or `asana`; with Asana, the sheet's history is kept for days before Asana was first
+read. A board that cannot be read keeps its previous counts and the sync is marked partial.
