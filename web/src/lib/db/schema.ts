@@ -357,3 +357,30 @@ export const asanaDefects = pgTable(
   },
   (t) => [primaryKey({ columns: [t.board, t.gid] }), index("asana_defects_logged_idx").on(t.board, t.loggedOn)],
 );
+
+/** Open tasks of the Asana boards with the fields the explorer filters on (replaced on each sync). */
+export const asanaTasks = pgTable(
+  "asana_tasks",
+  {
+    board: text("board").notNull(),
+    gid: text("gid").notNull(),
+    name: text("name").notNull(),
+    section: text("section").notNull(),
+    tracker: text("tracker"), // counted in (same rules as the counts), null = not counted
+    stage: text("stage"),
+    inspectionType: text("inspection_type"),
+    client: text("client"),
+    region: text("region"),
+    country: text("country"),
+    analysisTeam: text("analysis_team"),
+    site: text("site"),
+    wtg: text("wtg"),
+    status: text("status"), // Subtask Status
+    holdReason: text("hold_reason"),
+    qiStatus: text("qi_status"),
+    dueOn: d("due_on"), // Customer Expected Delivery Date
+    createdOn: d("created_on"),
+    syncedAt: ts("synced_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.board, t.gid] }), index("asana_tasks_tracker_idx").on(t.tracker, t.stage)],
+);

@@ -13,6 +13,7 @@ import {
   CalendarCheck2,
   ChevronDown,
   Gauge,
+  ListFilter,
   ChevronsLeft,
   ChevronsRight,
   Database,
@@ -36,6 +37,7 @@ const atLeast = (n: NavInfo, r: string) => (RANKS[n.role] ?? 0) >= RANKS[r];
 
 const NAV: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: Gauge },
+  { href: "/asana", label: "Asana explorer", icon: ListFilter },
   { href: "/me", label: "My workspace", icon: PencilLine, show: (n) => n.mode === "app" },
   { href: "/approvals", label: "Approvals", icon: CheckCheck, show: (n) => n.mode === "app" && atLeast(n, "lead") },
   { href: "/inventory", label: "Inventory", icon: Boxes, show: (n) => n.mode === "app" && atLeast(n, "lead") },

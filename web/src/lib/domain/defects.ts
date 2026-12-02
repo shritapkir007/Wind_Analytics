@@ -51,12 +51,14 @@ export function summarizeDefects(rows: Row[], range: { from: string; to: string 
   };
 }
 
-export async function defectsView(range: { from: string; to: string }) {
+/** Defects logged in a range; with `analyst` (the person filter), only that analyst's (assignee). */
+export async function defectsView(range: { from: string; to: string }, analyst?: string) {
   const db = await getDb();
   const [missed, accurance, synced] = await Promise.all([
     db.select().from(schema.asanaDefects).where(and(eq(schema.asanaDefects.board, "missed"), gte(schema.asanaDefects.loggedOn, range.from), lte(schema.asanaDefects.loggedOn, range.to))),
     db.select().from(schema.asanaDefects).where(and(eq(schema.asanaDefects.board, "accurance_missed"), gte(schema.asanaDefects.loggedOn, range.from), lte(schema.asanaDefects.loggedOn, range.to))),
     db.select({ at: schema.asanaDefects.syncedAt }).from(schema.asanaDefects).limit(1),
   ]);
-  return { missed: summarizeDefects(missed, range), accurance: summarizeDefects(accurance, range), syncedAt: synced[0]?.at ?? null };
+  const mine = (rows: Row[]) => (analyst ? rows.filter((r) => r.analyst?.toLowerCase() === analyst.toLowerCase()) : rows);
+  return { missed: summarizeDefects(mine(missed), range), accurance: summarizeDefects(mine(accurance), range), syncedAt: synced[0]?.at ?? null };
 }

@@ -1,0 +1,79 @@
+import "server-only";
+import { getDb, schema } from "../db";
+
+export type ExplorerRow = typeof schema.asanaTasks.$inferSelect;
+
+/** URL filter keys of the Asana explorer and the task field each one matches. */
+export const FILTER_FIELDS = {
+  board: "board",
+  section: "section",
+  tracker: "tracker",
+  stage: "stage",
+  type: "inspectionType",
+  client: "client",
+  region: "region",
+  country: "country",
+  team: "analysisTeam",
+  status: "status",
+  hold: "holdReason",
+} as const satisfies Record<string, keyof ExplorerRow>;
+
+export type FilterKey = keyof typeof FILTER_FIELDS;
+export type ExplorerFilters = Partial<Record<FilterKey, string>> & { overdue?: boolean; q?: string };
+
+export const NOT_SET = "(not set)";
+const val = (r: ExplorerRow, k: FilterKey) => (r[FILTER_FIELDS[k]] as string | null) ?? NOT_SET;
+
+function matches(r: ExplorerRow, f: ExplorerFilters, today: string, skip?: FilterKey): boolean {
+  for (const k of Object.keys(FILTER_FIELDS) as FilterKey[]) {
+    if (k === skip) continue;
+    const want = f[k];
+    if (want && val(r, k) !== want) return false;
+  }
+  if (f.overdue && !(r.dueOn && r.dueOn < today)) return false;
+  if (f.q) {
+    const q = f.q.toLowerCase();
+    if (![r.name, r.site, r.wtg, r.client].some((x) => x?.toLowerCase().includes(q))) return false;
+  }
+  return true;
+}
+
+export interface Count {
+  key: string;
+  n: number;
+}
+const countBy = (rows: ExplorerRow[], k: FilterKey): Count[] => {
+  const m = new Map<string, number>();
+  for (const r of rows) m.set(val(r, k), (m.get(val(r, k)) ?? 0) + 1);
+  return [...m].map(([key, n]) => ({ key, n })).sort((a, b) => b.n - a.n || a.key.localeCompare(b.key));
+};
+
+/** Pure: apply the filters, with facet options computed from the other active filters. */
+export function exploreRows(all: ExplorerRow[], f: ExplorerFilters, today: string) {
+  const rows = all.filter((r) => matches(r, f, today));
+  const options = Object.fromEntries((Object.keys(FILTER_FIELDS) as FilterKey[]).map((k) => [k, countBy(all.filter((r) => matches(r, f, today, k)), k)])) as Record<FilterKey, Count[]>;
+  return {
+    rows,
+    total: rows.length,
+    overdue: rows.filter((r) => r.dueOn && r.dueOn < today).length,
+    onHold: rows.filter((r) => /on hold/i.test(r.status ?? "")).length,
+    inQi: rows.filter((r) => /quality issue$/i.test(r.status ?? "") || r.board === "qi").length,
+    by: {
+      section: countBy(rows, "section"),
+      client: countBy(rows, "client"),
+      region: countBy(rows, "region"),
+      type: countBy(rows, "type"),
+      team: countBy(rows, "team"),
+      country: countBy(rows, "country"),
+      hold: countBy(rows.filter((r) => r.holdReason), "hold"),
+    },
+    options,
+  };
+}
+
+export async function explore(f: ExplorerFilters, today: string) {
+  const db = await getDb();
+  const all = await db.select().from(schema.asanaTasks);
+  const syncedAt = all.reduce<string | null>((m, r) => (!m || r.syncedAt > m ? r.syncedAt : m), null);
+  return { ...exploreRows(all, f, today), syncedAt, any: all.length > 0 };
+}

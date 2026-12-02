@@ -12,7 +12,7 @@ async function noErrors(page: Page, path: string) {
   expect(errors, `console errors on ${path}`).toEqual([]);
 }
 
-const PAGES = ["/dashboard", "/overview", "/attendance", "/output", "/tasks", "/employees", "/reports", "/alerts", "/data-sources", "/settings", "/search?q=a"];
+const PAGES = ["/dashboard", "/asana", "/overview", "/attendance", "/output", "/tasks", "/employees", "/reports", "/alerts", "/data-sources", "/settings", "/search?q=a"];
 
 test.describe("pages render without errors", () => {
   for (const p of PAGES) test(p, async ({ page }) => noErrors(page, p));
@@ -118,10 +118,16 @@ test("Asana parallel run: comparison on Data Sources and the admin switch both w
   await expect(page.getByText("Dashboard pipeline cards use:")).toContainText("Inventory sheet", { timeout: 30_000 });
 });
 
-test("dashboard period links for missed defects never break the page", async ({ page }) => {
-  for (const q of ["md=day", "md=week", "md=month", "md=range&mdFrom=2026-11-01&mdTo=2026-11-15", "md=range&mdFrom=bad&mdTo=", "md=nonsense"]) {
+test("dashboard filter bar drives every card and quick links keep the filters", async ({ page }) => {
+  for (const q of ["preset=today", "preset=this_week", "preset=last_month", "preset=custom&from=2026-11-01&to=2026-11-15", "preset=custom&from=bad", "section=Wind%20Team", "preset=nonsense"]) {
     const res = await page.goto(`/dashboard?${q}`);
     expect(res?.status(), q).toBe(200);
     await expect(page.getByRole("heading", { name: "Quality & audit" })).toBeVisible();
   }
+  await page.goto("/dashboard?preset=last_week&section=Wind%20Team");
+  await expect(page.getByRole("link", { name: "Attendance & leave" })).toHaveAttribute("href", /preset=last_week.*section=Wind\+Team|section=Wind\+Team.*preset=last_week/);
+  await expect(page.getByText("Productivity · Wind Team")).toBeVisible();
+  await page.getByRole("link", { name: "Asana explorer" }).first().click();
+  await expect(page).toHaveURL(/\/asana/);
+  await expect(page.getByRole("heading", { name: "Asana explorer" })).toBeVisible();
 });
