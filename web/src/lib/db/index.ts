@@ -44,7 +44,19 @@ async function connect(): Promise<DB> {
       attachDatabasePool(pool);
     }
     const db = drizzle(pool, { schema });
-    if (process.env.DB_AUTO_MIGRATE !== "0") await migrate(db, { migrationsFolder: MIGRATIONS });
+    if (process.env.DB_AUTO_MIGRATE !== "0") {
+      // Several copies of the app can start at once (Vercel runs one per page). A session-level
+      // advisory lock makes them apply pending migrations one at a time; the others wait, then find
+      // nothing left to do. Without it the second copy fails with "relation … already exists".
+      const lock = await pool.connect();
+      try {
+        await lock.query("select pg_advisory_lock(727274001)");
+        await migrate(db, { migrationsFolder: MIGRATIONS });
+      } finally {
+        await lock.query("select pg_advisory_unlock(727274001)").catch(() => {});
+        lock.release();
+      }
+    }
     return db;
   }
   if (process.env.NODE_ENV === "production" && process.env.ALLOW_EMBEDDED_DB !== "1") {
