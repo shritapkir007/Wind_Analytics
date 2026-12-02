@@ -6,7 +6,7 @@ import { addDays, fmtDate } from "@/lib/domain/dates";
 import { countsForEntry, prioritySites } from "@/lib/domain/pipeline";
 import { STREAMS } from "@/lib/entry/catalog";
 import { requireAppModePage } from "@/lib/entry/page-guard";
-import { PRIORITY_STATUSES, TRACKERS, isDone } from "@/lib/pipeline";
+import { PRIORITY_STATUSES, SHEET_TRACKERS as TRACKERS, isDone } from "@/lib/pipeline";
 import { fmtNum, type SP } from "@/lib/view";
 import { Badge, Card, CardBody, CardHeader, PageHeader, Table, td, th } from "@/components/ui";
 import { DeletePrioritySite, InventoryForm, PipelineForm, PrioritySiteForm, type InventoryRow } from "@/components/entry/forms";

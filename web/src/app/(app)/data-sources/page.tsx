@@ -1,5 +1,13 @@
 import { count, desc, eq } from "drizzle-orm";
 import { getDataMode } from "@/lib/entry/store";
+import { AsanaCompareCard } from "@/components/asana-compare";
+import { asanaConfigured } from "@/lib/asana/read";
+import { todayIST } from "@/lib/config";
+
+/** The Asana error of the latest sync, if any. */
+function asanaError(run: { stats: unknown } | undefined): string | null {
+  return ((run?.stats ?? {}) as Record<string, { error?: string }>).asana?.error ?? null;
+}
 import { ExternalLink, FileSpreadsheet } from "lucide-react";
 import { can, currentUser } from "@/auth";
 import { getDb, schema } from "@/lib/db";
@@ -22,12 +30,13 @@ const TABLE_SOURCE: Record<string, string> = {
   targets: "Target",
   overtime: "Wind OT tracker 2026",
   pipeline: "7 Asana tracker tabs (Wind-Inventory Count)",
+  asana: "8 Asana boards (open tasks)",
   priority: "Priority (Wind-Inventory Count)",
 };
 
 const ist = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }) : "—");
 
-async function InAppSources({ allowed }: { allowed: boolean }) {
+async function InAppSources({ allowed, admin }: { allowed: boolean; admin: boolean }) {
   const db = await getDb();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const n = async (t: any): Promise<number> => (await db.select({ n: count() }).from(t))[0].n;
@@ -50,6 +59,7 @@ async function InAppSources({ allowed }: { allowed: boolean }) {
         subtitle="All data is entered in this app. The calendar and alerts refresh on every change and on the hourly schedule."
         actions={<SyncButtons allowed={allowed} />}
       />
+      <AsanaCompareCard today={todayIST()} configured={asanaConfigured()} lastError={asanaError(runs[0])} admin={admin} />
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
         {tiles.map(([l, v]) => (
           <Card key={l}>
@@ -82,7 +92,7 @@ async function InAppSources({ allowed }: { allowed: boolean }) {
 
 export default async function DataSources() {
   const user = await currentUser();
-  if ((await getDataMode()) === "app") return <InAppSources allowed={can(user, "manager")} />;
+  if ((await getDataMode()) === "app") return <InAppSources allowed={can(user, "manager")} admin={can(user, "admin")} />;
   const db = await getDb();
   const runs = await db.select().from(schema.syncRuns).orderBy(desc(schema.syncRuns.id)).limit(40);
   const last = runs[0];
@@ -106,6 +116,8 @@ export default async function DataSources() {
           <strong>Development mode:</strong> reading a local synthetic snapshot (<code>{process.env.SHEETS_FIXTURE_FILE}</code>) instead of the live Google Sheets. Unset <code>SHEETS_FIXTURE_FILE</code> and configure the service account to use real data.
         </p>
       )}
+
+      <AsanaCompareCard today={todayIST()} configured={asanaConfigured()} lastError={asanaError(last)} admin={can(user, "admin")} />
 
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
         <Card>

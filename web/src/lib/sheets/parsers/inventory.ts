@@ -2,7 +2,7 @@
 // column per section), plus the "Priority" tab of customer sites. Read-only.
 
 import type { Issue } from "../../types";
-import { TRACKERS } from "../../pipeline";
+import { SHEET_TRACKERS as TRACKERS } from "../../pipeline";
 import { clean, hashOf, headerIndex, parseDayFirst, parseNumber, type Grid } from "../normalize";
 
 const SRC = "inventory";
@@ -44,7 +44,7 @@ export function parsePipeline(tabs: Record<string, Grid>, today: string): { rows
     }
     const header = grid[hr];
     const dateCol = headerIndex(header, "Date");
-    const cols = t.stages.map((s) => ({ s, c: headerIndex(header, s.header) }));
+    const cols = t.stages.filter((s) => s.header).map((s) => ({ s, c: headerIndex(header, s.header) }));
     for (const { s, c } of cols)
       if (c < 0) issues.push({ source: SRC, tab: t.tab, rowRef: "header", severity: "warning", code: "missing_stage", message: `${t.tab}: column "${s.header}" not found` });
     const days = new Map<string, { stage: string; count: number }[]>();
