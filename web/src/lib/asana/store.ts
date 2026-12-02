@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { schema, type DB } from "../db";
 import { nowIso, todayIST } from "../config";
 import { TRACKERS } from "../pipeline";
-import { DEFECT_BOARDS, countStages, toLoggedDefect } from "./boards";
+import { DEFECT_BOARDS, EXPLORER_BOARDS, countStages, toExplorerTask, toLoggedDefect } from "./boards";
 import { asanaConfigured, readAllBoards, readDefectBoard } from "./read";
 
 /** The team counts the Inventory sheet around 09:30 IST; the first Asana count after this is kept for the comparison. */
@@ -44,6 +44,18 @@ export async function syncAsana(db: DB): Promise<{ read: number; inserted: numbe
         }),
       );
   });
+  // explorer: open tasks with their fields, replaced board by board (boards that failed keep theirs)
+  for (const b of EXPLORER_BOARDS) {
+    const tasksOf = boards[b];
+    if (!tasksOf) continue;
+    const rows = tasksOf.map((t) => toExplorerTask(b, t)).filter((r): r is NonNullable<typeof r> => r != null).map((r) => ({ ...r, syncedAt: at }));
+    const unique = [...new Map(rows.map((r) => [r.gid, r])).values()];
+    await db.transaction(async (tx) => {
+      await tx.delete(schema.asanaTasks).where(eq(schema.asanaTasks.board, b));
+      for (let i = 0; i < unique.length; i += 500) await tx.insert(schema.asanaTasks).values(unique.slice(i, i + 500));
+    });
+  }
+
   // missed-defect boards: every task, replaced board by board
   let defects = 0;
   for (const b of DEFECT_BOARDS) {

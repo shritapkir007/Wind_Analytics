@@ -1,0 +1,197 @@
+import Link from "next/link";
+import { ExternalLink, X } from "lucide-react";
+import { todayIST } from "@/lib/config";
+import { explore, FILTER_FIELDS, NOT_SET, type Count, type ExplorerFilters, type FilterKey } from "@/lib/domain/asana-explorer";
+import { BOARDS } from "@/lib/asana/boards";
+import { TRACKER } from "@/lib/pipeline";
+import { fmtDate } from "@/lib/domain/dates";
+import type { SP } from "@/lib/view";
+import { Card, CardBody, CardHeader, Empty, KpiCard, PageHeader } from "@/components/ui";
+import { DataTable } from "@/components/data-table";
+import { AutoSubmitForm } from "@/components/auto-submit";
+
+export const dynamic = "force-dynamic";
+
+const LABEL: Record<FilterKey, string> = {
+  board: "Board",
+  section: "Section",
+  tracker: "Tracker",
+  stage: "Stage",
+  type: "Inspection type",
+  client: "Client",
+  region: "Region",
+  country: "Country",
+  team: "Analysis team",
+  status: "Status",
+  hold: "Hold reason",
+};
+const BOARD_LABEL = Object.fromEntries(BOARDS.map((b) => [b.id, b.label]));
+const BOARD_PROJECT = Object.fromEntries(BOARDS.map((b) => [b.id, b.project]));
+const trackerLabel = (t: string) => TRACKER.get(t)?.label ?? t;
+const stageLabel = (t: string | null, s: string | null) => (!t || !s ? "—" : s.startsWith("_") ? "Not counted" : `${trackerLabel(t)} · ${TRACKER.get(t)?.stages.find((x) => x.id === s)?.label ?? s}`);
+const show = (k: FilterKey, v: string) => (k === "board" ? (BOARD_LABEL[v] ?? v) : k === "tracker" ? trackerLabel(v) : k === "stage" ? v.replace(/_/g, " ") : v);
+
+export default async function AsanaExplorer({ searchParams }: { searchParams: Promise<SP> }) {
+  const sp = await searchParams;
+  const one = (k: string) => (typeof sp[k] === "string" && sp[k] ? (sp[k] as string) : undefined);
+  const f: ExplorerFilters = { overdue: one("overdue") === "1", q: one("q") };
+  for (const k of Object.keys(FILTER_FIELDS) as FilterKey[]) f[k] = one(k);
+  const today = todayIST();
+  const x = await explore(f, today);
+
+  const href = (over: Partial<Record<string, string | undefined>>) => {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries({ ...Object.fromEntries((Object.keys(FILTER_FIELDS) as FilterKey[]).map((k) => [k, f[k]])), overdue: f.overdue ? "1" : undefined, q: f.q, ...over })) if (v) p.set(k, v);
+    const s = p.toString();
+    return `/asana${s ? `?${s}` : ""}`;
+  };
+  const active = (Object.keys(FILTER_FIELDS) as FilterKey[]).filter((k) => f[k]);
+
+  const Breakdown = ({ title, k, items, max = 10 }: { title: string; k: FilterKey; items: Count[]; max?: number }) => {
+    const peak = Math.max(1, ...items.map((i) => i.n));
+    return (
+      <Card>
+        <CardHeader title={title} subtitle="Click a row to filter" />
+        <CardBody>
+          {items.length === 0 ? (
+            <p className="text-[13px] text-muted">—</p>
+          ) : (
+            <ul className="flex flex-col gap-1.5">
+              {items.slice(0, max).map((i) => (
+                <li key={i.key}>
+                  <Link href={href({ [k]: i.key })} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 rounded-md px-1 py-0.5 hover:bg-surface-2" title={`Filter ${LABEL[k]} = ${show(k, i.key)}`}>
+                    <span className="truncate text-[12.5px] text-ink group-hover:text-accent">{show(k, i.key)}</span>
+                    <span className="tnum text-[12.5px] font-semibold text-ink">{i.n.toLocaleString("en-IN")}</span>
+                    <span className="col-span-2 block h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+                      <span className="block h-full rounded-full bg-[var(--s1)]" style={{ width: `${(i.n / peak) * 100}%` }} />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+              {items.length > max && <li className="px-1 text-[11.5px] text-muted">+{items.length - max} more — use the filter above</li>}
+            </ul>
+          )}
+        </CardBody>
+      </Card>
+    );
+  };
+
+  return (
+    <div className="fade-in">
+      <PageHeader
+        title="Asana explorer"
+        subtitle={x.syncedAt ? `Open tasks of the Wind Analysis Pipeline, Quality Issues, Holding Queues and Critical Damages boards · read ${new Date(x.syncedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })}` : "Open Asana tasks with every field to filter on"}
+      />
+      {!x.any ? (
+        <Empty title="No Asana tasks read yet">They appear after the next sync that reads Asana (Data Sources → Sync now; needs ASANA_TOKEN in Vercel).</Empty>
+      ) : (
+        <>
+          <Card className="mb-4">
+            <CardBody>
+              <AutoSubmitForm action="/asana" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
+                {(Object.keys(FILTER_FIELDS) as FilterKey[]).map((k) => (
+                  <div key={k} className="min-w-0">
+                    <label htmlFor={`f-${k}`} className="mb-0.5 block text-[11.5px] font-medium text-ink-2">{LABEL[k]}</label>
+                    <select id={`f-${k}`} name={k} defaultValue={f[k] ?? ""} className="h-9 w-full rounded-lg border border-line-strong bg-surface px-2 text-[13px] text-ink">
+                      <option value="">All</option>
+                      {x.options[k].map((o) => (
+                        <option key={o.key} value={o.key}>
+                          {show(k, o.key)} ({o.n})
+                        </option>
+                      ))}
+                      {f[k] && !x.options[k].some((o) => o.key === f[k]) && <option value={f[k]}>{show(k, f[k]!)} (0)</option>}
+                    </select>
+                  </div>
+                ))}
+                <div className="min-w-0 sm:col-span-2">
+                  <label htmlFor="f-q" className="mb-0.5 block text-[11.5px] font-medium text-ink-2">Search site, WTG, client, task</label>
+                  <input id="f-q" name="q" type="search" defaultValue={f.q ?? ""} placeholder="e.g. Amadeus or B04" className="h-9 w-full rounded-lg border border-line-strong bg-surface px-2 text-[13px] text-ink" />
+                </div>
+                <label className="flex items-end gap-2 pb-2 text-[13px] text-ink">
+                  <input type="checkbox" name="overdue" value="1" defaultChecked={f.overdue} className="h-4 w-4 accent-[var(--accent)]" /> Past customer delivery date
+                </label>
+                <div className="flex items-end gap-2">
+                  <button className="h-9 rounded-lg bg-accent px-3 text-[13px] font-medium text-accent-ink">Apply</button>
+                  <Link href="/asana" className="flex h-9 items-center rounded-lg border border-line-strong px-3 text-[13px] text-ink hover:bg-surface-2">Clear all</Link>
+                </div>
+              </AutoSubmitForm>
+              {(active.length > 0 || f.overdue || f.q) && (
+                <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Active filters">
+                  {active.map((k) => (
+                    <li key={k}>
+                      <Link href={href({ [k]: undefined })} className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] text-accent hover:opacity-80">
+                        {LABEL[k]}: {show(k, f[k]!)} <X size={12} aria-label="remove" />
+                      </Link>
+                    </li>
+                  ))}
+                  {f.overdue && (
+                    <li>
+                      <Link href={href({ overdue: undefined })} className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] text-accent">Overdue <X size={12} aria-label="remove" /></Link>
+                    </li>
+                  )}
+                  {f.q && (
+                    <li>
+                      <Link href={href({ q: undefined })} className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] text-accent">“{f.q}” <X size={12} aria-label="remove" /></Link>
+                    </li>
+                  )}
+                </ul>
+              )}
+            </CardBody>
+          </Card>
+
+          <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+            <KpiCard label="Open tasks" value={x.total.toLocaleString("en-IN")} sub="matching the filters" />
+            <KpiCard label="Past delivery date" value={x.overdue.toLocaleString("en-IN")} tone={x.overdue ? "warning" : "default"} sub="Customer Expected Delivery Date before today" href={href({ overdue: "1" })} />
+            <KpiCard label="On hold" value={x.onHold.toLocaleString("en-IN")} sub="Subtask Status = On Hold" href={href({ status: "On Hold" })} />
+            <KpiCard label="Quality issues" value={x.inQi.toLocaleString("en-IN")} sub="on the QI board or status Quality Issue" href={href({ board: "qi" })} />
+          </div>
+
+          <div className="mb-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <Breakdown title="By section" k="section" items={x.by.section} />
+            <Breakdown title="By client" k="client" items={x.by.client} />
+            <Breakdown title="By region" k="region" items={x.by.region} />
+            <Breakdown title="By inspection type" k="type" items={x.by.type} />
+            <Breakdown title="By analysis team" k="team" items={x.by.team} />
+            <Breakdown title="By hold reason" k="hold" items={x.by.hold} />
+          </div>
+
+          <Card>
+            <CardHeader title={`Tasks (${x.total.toLocaleString("en-IN")})`} subtitle="Search, sort and download as CSV · the link opens the task in Asana" />
+            <DataTable
+              filename="asana-tasks"
+              pageSize={25}
+              initialSort={{ key: "due", desc: false }}
+              columns={[
+                { key: "task", header: "Task" },
+                { key: "board", header: "Board", hideOnMobile: true },
+                { key: "section", header: "Section" },
+                { key: "counted", header: "Counted as", hideOnMobile: true },
+                { key: "client", header: "Client" },
+                { key: "region", header: "Region", hideOnMobile: true },
+                { key: "type", header: "Inspection", hideOnMobile: true },
+                { key: "team", header: "Team", hideOnMobile: true },
+                { key: "status", header: "Status", hideOnMobile: true },
+                { key: "due", header: "Delivery date" },
+              ]}
+              rows={x.rows.map((r) => ({
+                task: { v: r.name, label: r.name, href: `https://app.asana.com/0/${BOARD_PROJECT[r.board]}/${r.gid}` },
+                board: BOARD_LABEL[r.board] ?? r.board,
+                section: r.section,
+                counted: stageLabel(r.tracker, r.stage),
+                client: r.client ?? NOT_SET,
+                region: r.region ?? "—",
+                type: r.inspectionType ?? "—",
+                team: r.analysisTeam ?? "—",
+                status: r.holdReason ? `${r.status ?? ""} · ${r.holdReason}` : (r.status ?? "—"),
+                due: { v: r.dueOn ?? "9999-12-31", label: r.dueOn ? fmtDate(r.dueOn, true) : "—", tone: r.dueOn && r.dueOn < today ? "critical" : undefined },
+              }))}
+            />
+            <p className="flex items-center gap-1 px-5 pb-4 text-[12px] text-muted">
+              <ExternalLink size={12} aria-hidden /> Task names open in Asana.
+            </p>
+          </Card>
+        </>
+      )}
+    </div>
+  );
+}

@@ -1,6 +1,7 @@
 // Building blocks of the one-page Dashboard. Server components unless marked otherwise.
 
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import type { TrackerView } from "@/lib/domain/pipeline";
 import { fmtDate } from "@/lib/domain/dates";
@@ -114,7 +115,15 @@ export function Sparkline({ points, color, label }: { points: { date: string; to
 
 // ------------------------------------------------------------------ pipeline card
 
+/** Explorer link for a tracker (and stage); null for trackers the explorer does not hold (Skyspecs). */
+export function explorerHref(tracker: string, stage?: string): string | null {
+  if (!["ext", "int", "zdt", "ext_qi", "int_dp", "zdt_dp", "critical"].includes(tracker)) return null;
+  if (tracker === "ext" && stage === "quality_issues") return "/asana?tracker=ext_qi";
+  return `/asana?tracker=${tracker}${stage ? `&stage=${stage}` : ""}`;
+}
+
 export function TrackerCard({ v, today }: { v: TrackerView; today: string }) {
+  const cardHref = explorerHref(v.tracker.id);
   const color = GROUP_COLOR[v.tracker.group];
   const max = Math.max(...v.stages.map((s) => s.count), 1);
   const stale = v.asOf && v.asOf < today;
@@ -125,7 +134,15 @@ export function TrackerCard({ v, today }: { v: TrackerView; today: string }) {
           <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
           {v.tracker.group}
         </p>
-        <h3 className="mt-0.5 text-[14px] leading-snug font-semibold text-ink">{v.tracker.label}</h3>
+        <h3 className="mt-0.5 text-[14px] leading-snug font-semibold text-ink">
+          {cardHref ? (
+            <Link href={cardHref} className="hover:text-accent hover:underline" title="Open these tasks in the Asana explorer">
+              {v.tracker.label}
+            </Link>
+          ) : (
+            v.tracker.label
+          )}
+        </h3>
       </header>
       <div className="mt-2 flex items-end justify-between gap-2">
         <p className="leading-none">
@@ -143,9 +160,17 @@ export function TrackerCard({ v, today }: { v: TrackerView; today: string }) {
         <Sparkline points={v.series} color={color} label={`${v.tracker.label} total`} />
       </div>
       <ul className="mt-3 flex flex-col gap-2">
-        {v.stages.map((s) => (
+        {v.stages.map((s) => {
+          const href = explorerHref(v.tracker.id, s.id);
+          return (
           <li key={s.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1">
-            <span className="truncate text-[12.5px] text-ink-2">{s.label}</span>
+            {href ? (
+              <Link href={href} className="truncate text-[12.5px] text-ink-2 hover:text-accent hover:underline" title={`See the ${s.label} tasks in Asana`}>
+                {s.label}
+              </Link>
+            ) : (
+              <span className="truncate text-[12.5px] text-ink-2">{s.label}</span>
+            )}
             <span className="tnum text-right text-[12.5px] font-medium text-ink">
               {n(s.count)}
               {s.prev != null && s.count !== s.prev && <span className={`ml-1.5 text-[11px] font-normal ${s.count > s.prev ? "text-serious" : "text-good"}`}>{s.count > s.prev ? "+" : ""}{n(s.count - s.prev)}</span>}
@@ -154,7 +179,8 @@ export function TrackerCard({ v, today }: { v: TrackerView; today: string }) {
               <span className="block h-full rounded-full" style={{ width: `${Math.max(s.count > 0 ? 2 : 0, (s.count / max) * 100)}%`, background: color }} />
             </span>
           </li>
-        ))}
+          );
+        })}
       </ul>
     </article>
   );

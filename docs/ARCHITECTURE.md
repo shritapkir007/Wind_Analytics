@@ -513,3 +513,21 @@ and completed) is stored in `asana_defects` on each sync: logged date (task crea
 type), WTG, reviewed (completed or in "Reviewed"). The Dashboard card *Missed defects logged* shows
 Today / This week (Monday–today) / This month / a date range, with totals, "awaiting review",
 breakdowns by analyst, stage, severity and type, and the list with links to Asana.
+
+## 15. Dashboard filters, quick access and the Asana explorer (decision 2 Dec)
+
+**Dashboard.** One filter bar (period preset or range, team/sub-team, person) drives every card:
+people (single-day period, otherwise today), productivity, team bars, top performers, output day,
+deliveries and missed defects (person = analyst/assignee). The pipeline and critical damages are live
+counts and do not depend on the period. A quick-access row opens Attendance, Output, People,
+Reports, Asana explorer, Tasks, Alerts (and My workspace / Approvals / Inventory in in-app mode),
+carrying the same filters. Every pipeline stage links to its tasks in the explorer.
+
+**Asana explorer (`/asana`).** Open tasks of the Pipeline (all open sections), Quality Issues, both
+Holding Queues and Critical Damages are stored in `asana_tasks` on each sync with: section, the
+tracker/stage they count in (same `classifyTask` rules as the counts), inspection type, client,
+region, country, analysis team, site, WTG, subtask status, hold reason, QI status, customer expected
+delivery date. Filters (all combinable, dropdowns narrowed by the other filters, applied on change):
+board, section, tracker, stage, inspection type, client, region, country, analysis team, status, hold
+reason, text search, past delivery date. KPIs, click-to-filter breakdowns, and a sortable task table
+with CSV export and links to Asana. Skyspecs (3,000+ upload tasks without these fields) stays as counts.

@@ -1,17 +1,9 @@
 // Missed defects logged per day / week / month / range (Asana; analyst = assignee).
-import Link from "next/link";
 import { ExternalLink } from "lucide-react";
-import type { DefectPeriod, DefectSummary, Tally } from "@/lib/domain/defects";
+import type { DefectSummary, Tally } from "@/lib/domain/defects";
 import { fmtDate } from "@/lib/domain/dates";
 import { DEFECT_BOARDS } from "@/lib/asana/boards";
 import { Badge, Card, CardBody, CardHeader } from "./ui";
-
-const PERIODS: [DefectPeriod, string][] = [
-  ["day", "Today"],
-  ["week", "This week"],
-  ["month", "This month"],
-  ["range", "Range"],
-];
 
 function Bars({ title, items, max = 6 }: { title: string; items: Tally[]; max?: number }) {
   const top = items.slice(0, max);
@@ -96,36 +88,12 @@ function Board({ title, s, project, withStage }: { title: string; s: DefectSumma
   );
 }
 
-export function DefectsCard({ period, range, missed, accurance }: { period: DefectPeriod; range: { from: string; to: string }; missed: DefectSummary; accurance: DefectSummary }) {
+export function DefectsCard({ range, analyst, missed, accurance }: { range: { from: string; to: string }; analyst?: string; missed: DefectSummary; accurance: DefectSummary }) {
   const label = range.from === range.to ? fmtDate(range.from, true) : `${fmtDate(range.from)} – ${fmtDate(range.to, true)}`;
   return (
     <Card className="xl:col-span-2" id="missed-defects">
-      <CardHeader title="Missed defects logged" subtitle={`${label} · from Asana · analyst = task assignee`} />
+      <CardHeader title="Missed defects logged" subtitle={`${label}${analyst ? ` · ${analyst}` : ""} · follows the filter bar above · analyst = Asana task assignee`} />
       <CardBody>
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          <nav aria-label="Period" className="inline-flex rounded-lg border border-line-strong p-0.5">
-            {PERIODS.map(([p, l]) => (
-              <Link
-                key={p}
-                href={p === "range" ? `/dashboard?md=range&mdFrom=${range.from}&mdTo=${range.to}#missed-defects` : `/dashboard?md=${p}#missed-defects`}
-                aria-current={period === p ? "page" : undefined}
-                className={`rounded-md px-3 py-1 text-[12.5px] font-medium ${period === p ? "bg-accent text-accent-ink" : "text-ink-2 hover:bg-surface-2"}`}
-              >
-                {l}
-              </Link>
-            ))}
-          </nav>
-          {period === "range" && (
-            <form action="/dashboard#missed-defects" className="flex flex-wrap items-center gap-1.5 text-[12.5px]">
-              <input type="hidden" name="md" value="range" />
-              <label htmlFor="md-from" className="text-ink-2">From</label>
-              <input id="md-from" name="mdFrom" type="date" defaultValue={range.from} className="h-8 rounded-md border border-line-strong bg-surface px-2 text-ink" />
-              <label htmlFor="md-to" className="text-ink-2">to</label>
-              <input id="md-to" name="mdTo" type="date" defaultValue={range.to} className="h-8 rounded-md border border-line-strong bg-surface px-2 text-ink" />
-              <button className="h-8 rounded-md border border-line-strong px-2.5 font-medium text-ink hover:bg-surface-2">Show</button>
-            </form>
-          )}
-        </div>
         <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
           <Board title="Analysts' missed defects" s={missed} project={DEFECT_BOARDS[0].project} withStage />
           <Board title="Accurance missed defects" s={accurance} project={DEFECT_BOARDS[1].project} withStage={false} />

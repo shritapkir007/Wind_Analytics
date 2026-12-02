@@ -141,3 +141,31 @@ describe("defect periods", async () => {
     expect(s.rows[0].loggedOn).toBe("2026-12-02");
   });
 });
+
+describe("Asana explorer", async () => {
+  const { toExplorerTask, classifyTask } = await import("@/lib/asana/boards");
+  const { exploreRows } = await import("@/lib/domain/asana-explorer");
+  const task = (section: string, f: Record<string, string>, extra: Record<string, string> = {}) => ({ gid: `${section}${JSON.stringify(f)}`, name: " Amadeus -  B04 ", createdAt: "2026-12-01T20:00:00Z", section, fields: { ...f }, ...extra });
+
+  it("keeps the fields and the same tracker/stage as the counts; Pending Upload counts nowhere", () => {
+    const t = toExplorerTask("pipeline", task("Analysis", { [CF.inspectionType]: "Blade External", [CF.analysisTeam]: "Accurance", [CF.client]: "GE", [CF.region]: "NORAM", [CF.dueDate]: "2026-12-15", [CF.subtaskStatus]: "Not Started" }))!;
+    expect(t).toMatchObject({ name: "Amadeus - B04", tracker: "ext", stage: "accurance_analysis", client: "GE", region: "NORAM", dueOn: "2026-12-15", status: "Not Started", createdOn: "2026-12-02" });
+    expect(classifyTask("pipeline", task("Pending Upload", { [CF.inspectionType]: "Blade External" }))).toBeNull();
+    expect(toExplorerTask("pipeline", task("Pending Upload", {}))).toMatchObject({ tracker: null, stage: null });
+  });
+
+  it("filters by any field, narrows each dropdown by the other filters, flags overdue", () => {
+    const row = (o: Record<string, unknown>) => ({ board: "pipeline", gid: String(Math.random()), name: "x", section: "Analysis", tracker: "ext", stage: "zv_analysis", inspectionType: "Blade External", client: "GE", region: "NORAM", country: "US", analysisTeam: "Zeitview", site: "S", wtg: "W", status: "Not Started", holdReason: null, qiStatus: null, dueOn: "2026-12-15", createdOn: "2026-12-01", syncedAt: "", ...o });
+    const all = [row({}), row({ client: "Vestas", region: "LATAM", dueOn: "2026-11-30" }), row({ section: "FQC", region: "LATAM", client: null }), row({ status: "On Hold", holdReason: "Reupload" })] as never[];
+    const r = exploreRows(all, { region: "LATAM" }, "2026-12-02");
+    expect(r.total).toBe(2);
+    expect(r.overdue).toBe(1);
+    expect(r.by.client).toEqual([{ key: "(not set)", n: 1 }, { key: "Vestas", n: 1 }]);
+    // the region dropdown still offers every region (it ignores its own filter); client options follow the region filter
+    expect(r.options.region.map((o) => o.key).sort()).toEqual(["LATAM", "NORAM"]);
+    expect(r.options.client.map((o) => o.key).sort()).toEqual(["(not set)", "Vestas"]);
+    expect(exploreRows(all, { overdue: true }, "2026-12-02").total).toBe(1);
+    expect(exploreRows(all, { q: "vest" }, "2026-12-02").total).toBe(1);
+    expect(exploreRows(all, {}, "2026-12-02").onHold).toBe(1);
+  });
+});

@@ -17,6 +17,15 @@ export const CF = {
   inspectionType: "1210069433508947",
   analysisTeam: "1206928745133139",
   client: "1203794415454006",
+  // used by the Asana explorer filters
+  region: "1206757408964567",
+  country: "1209991978841459",
+  site: "1207278562611403",
+  wtg: "1204062090198221",
+  subtaskStatus: "1209981608738450",
+  holdReason: "1210069440029528",
+  qiStatus: "1210069361284507",
+  dueDate: "1205877280553813", // Customer Expected Delivery Date
 } as const;
 
 export interface BoardSpec {
@@ -34,12 +43,12 @@ export interface BoardSpec {
 export const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 export const BOARDS: BoardSpec[] = [
-  { id: "pipeline", label: "Wind Analysis Pipeline", project: "1209994775498763", fields: true, only: ["prescreen", "analysis", "fqc"] },
+  { id: "pipeline", label: "Wind Analysis Pipeline", project: "1209994775498763", fields: true, skip: ["complete"] },
   { id: "qi", label: "Wind – Quality Issues", project: "1210262316127969", fields: true, skip: ["duplicatecancelled"] },
-  { id: "int_hq", label: "Internals Holding Queue", project: "1211245133525979", fields: false },
-  { id: "zdt_hq", label: "ZDT Holding Queue", project: "1211143510350507", fields: false },
+  { id: "int_hq", label: "Internals Holding Queue", project: "1211245133525979", fields: true },
+  { id: "zdt_hq", label: "ZDT Holding Queue", project: "1211143510350507", fields: true },
   { id: "skyspecs", label: "ZV-Skyspecs- GE Upload Tracker", project: "1213956782776996", fields: false, skip: ["uploadedtoskyspecs"] },
-  { id: "critical", label: "Critical Damages – Wind", project: "1210499739086160", fields: false, skip: ["complete"] },
+  { id: "critical", label: "Critical Damages – Wind", project: "1210499739086160", fields: true, skip: ["complete"] },
   { id: "missed", label: "Master_Missed_Defect_Tracker_2026", project: "1212715157734920", fields: false, skip: ["reviewed"] },
   { id: "accurance_missed", label: "Accurance_Missed_Defect_Tracker_2026", project: "1212715159490708", fields: false, skip: ["reviewed"] },
 ];
@@ -47,6 +56,9 @@ export const BOARDS: BoardSpec[] = [
 export const BOARD_URL = (b: BoardSpec) => `https://app.asana.com/0/${b.project}/list`;
 
 export interface OpenTask {
+  gid?: string;
+  name?: string;
+  createdAt?: string;
   section: string; // section name as in Asana
   fields: Record<string, string | null>; // custom field gid -> display value
 }
@@ -78,6 +90,40 @@ const BOARD_TRACKER: Record<string, string> = { int_hq: "int_dp", zdt_hq: "zdt_d
 
 const TYPE_TRACKER: Record<string, "ext" | "int" | "zdt"> = { bladeexternal: "ext", bladeinternal: "int", bladezdt: "zdt" };
 
+const PIPELINE_SECTIONS = new Set(["prescreen", "analysis", "fqc"]);
+
+/**
+ * The tracker stage one open task counts in (the agreed rules), or null when it counts nowhere
+ * (e.g. pipeline tasks in Pending Upload). "_…" stages are diagnostics shown in the comparison.
+ * A Blade External quality issue also counts in External "Quality Issues" (see countStages).
+ */
+export function classifyTask(board: string, task: OpenTask): { tracker: string; stage: string } | null {
+  const sec = norm(task.section);
+  if (board === "pipeline") {
+    if (!PIPELINE_SECTIONS.has(sec)) return null;
+    const tracker = TYPE_TRACKER[norm(task.fields[CF.inspectionType] ?? "")];
+    if (!tracker) return { tracker: "pipeline", stage: task.fields[CF.inspectionType] ? "_other_inspection_type" : "_no_inspection_type" };
+    if (tracker === "ext") {
+      const nordex = /nordex/i.test(task.fields[CF.client] ?? "");
+      const team = norm(task.fields[CF.analysisTeam] ?? "");
+      if (sec === "prescreen") return { tracker: "ext", stage: "prescreen" };
+      if (sec === "analysis") return { tracker: "ext", stage: nordex ? "nordex_analysis" : team === "accurance" ? "accurance_analysis" : team === "vindson" ? "vindson_analysis" : "zv_analysis" };
+      return { tracker: "ext", stage: nordex ? "nordex_fqc" : "fqc" };
+    }
+    return { tracker, stage: sec === "fqc" ? "fqc" : "prescreen_analysis" };
+  }
+  if (board === "qi") {
+    const stage = SECTION_STAGE.qi[sec];
+    if (!stage) return { tracker: "ext_qi", stage: "_unsorted" };
+    const tracker = TYPE_TRACKER[norm(task.fields[CF.inspectionType] ?? "")];
+    if (!tracker) return { tracker: "qi", stage: task.fields[CF.inspectionType] ? "_other_inspection_type" : "_no_inspection_type" };
+    return tracker === "ext" ? { tracker: "ext_qi", stage } : { tracker, stage: "quality_issues" };
+  }
+  const tracker = BOARD_TRACKER[board];
+  if (!tracker) return null;
+  return { tracker, stage: SECTION_STAGE[board]?.[sec] ?? "_unsorted" };
+}
+
 /** Count open tasks per tracker stage. Every known stage of a counted board gets a row (0 when empty). */
 export function countStages(boards: Record<string, OpenTask[]>, knownStages: Record<string, string[]>): StageCount[] {
   const out = new Map<string, number>();
@@ -85,55 +131,21 @@ export function countStages(boards: Record<string, OpenTask[]>, knownStages: Rec
   const seed = (tracker: string) => {
     for (const s of knownStages[tracker] ?? []) add(tracker, s, 0);
   };
-
-  if (boards.pipeline) {
-    for (const t of ["ext", "int", "zdt"]) for (const s of knownStages[t] ?? []) if (s !== "quality_issues") add(t, s, 0);
-    for (const task of boards.pipeline) {
-      const sec = norm(task.section);
-      const tracker = TYPE_TRACKER[norm(task.fields[CF.inspectionType] ?? "")];
-      if (!tracker) {
-        add("pipeline", task.fields[CF.inspectionType] ? "_other_inspection_type" : "_no_inspection_type");
-        continue;
-      }
-      if (tracker === "ext") {
-        const nordex = /nordex/i.test(task.fields[CF.client] ?? "");
-        const team = norm(task.fields[CF.analysisTeam] ?? "");
-        if (sec === "prescreen") add("ext", "prescreen");
-        else if (sec === "analysis") add("ext", nordex ? "nordex_analysis" : team === "accurance" ? "accurance_analysis" : team === "vindson" ? "vindson_analysis" : "zv_analysis");
-        else if (sec === "fqc") add("ext", nordex ? "nordex_fqc" : "fqc");
-      } else {
-        if (sec === "prescreen" || sec === "analysis") add(tracker, "prescreen_analysis");
-        else if (sec === "fqc") add(tracker, "fqc");
-      }
-    }
-  }
-
+  if (boards.pipeline) for (const t of ["ext", "int", "zdt"]) for (const s of knownStages[t] ?? []) if (s !== "quality_issues") add(t, s, 0);
   if (boards.qi) {
     seed("ext_qi");
     for (const t of ["ext", "int", "zdt"]) add(t, "quality_issues", 0);
-    for (const task of boards.qi) {
-      const tracker = TYPE_TRACKER[norm(task.fields[CF.inspectionType] ?? "")];
-      const stage = SECTION_STAGE.qi[norm(task.section)];
-      if (!stage) {
-        add("ext_qi", "_unsorted");
-        continue;
-      }
-      if (!tracker) {
-        add("qi", task.fields[CF.inspectionType] ? "_other_inspection_type" : "_no_inspection_type");
-        continue;
-      }
-      add(tracker, "quality_issues");
-      if (tracker === "ext") add("ext_qi", stage);
+  }
+  for (const [board, tracker] of Object.entries(BOARD_TRACKER)) if (boards[board]) seed(tracker);
+
+  for (const [board, tasks] of Object.entries(boards)) {
+    for (const task of tasks) {
+      const c = classifyTask(board, task);
+      if (!c) continue;
+      add(c.tracker, c.stage);
+      if (board === "qi" && c.tracker === "ext_qi" && !c.stage.startsWith("_")) add("ext", "quality_issues");
     }
   }
-
-  for (const [board, tracker] of Object.entries(BOARD_TRACKER)) {
-    const tasks = boards[board];
-    if (!tasks) continue;
-    seed(tracker);
-    for (const task of tasks) add(tracker, SECTION_STAGE[board][norm(task.section)] ?? "_unsorted");
-  }
-
   return [...out].map(([k, count]) => {
     const [tracker, stage] = k.split("|");
     return { tracker, stage, count };
@@ -198,5 +210,59 @@ export function toLoggedDefect(b: DefectBoard, t: RawDefectTask): LoggedDefect {
     wtg: f[b.fields.wtg] ?? null,
     reviewed: t.completed || norm(section ?? "") === "reviewed",
     section,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Asana explorer: one row per open task with the fields people filter on.
+
+export interface ExplorerTask {
+  board: string;
+  gid: string;
+  name: string;
+  section: string;
+  tracker: string | null;
+  stage: string | null;
+  inspectionType: string | null;
+  client: string | null;
+  region: string | null;
+  country: string | null;
+  analysisTeam: string | null;
+  site: string | null;
+  wtg: string | null;
+  status: string | null;
+  holdReason: string | null;
+  qiStatus: string | null;
+  dueOn: string | null;
+  createdOn: string | null;
+}
+
+/** Boards shown in the explorer (Skyspecs' 3,000+ upload tasks have no client/region fields). */
+export const EXPLORER_BOARDS = ["pipeline", "qi", "int_hq", "zdt_hq", "critical"];
+
+export function toExplorerTask(board: string, t: OpenTask): ExplorerTask | null {
+  if (!t.gid) return null;
+  const f = (gid: string) => t.fields[gid]?.trim() || null;
+  const date = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null);
+  const c = classifyTask(board, t);
+  return {
+    board,
+    gid: t.gid,
+    name: (t.name ?? "").replace(/\s+/g, " ").trim() || "(no name)",
+    section: t.section,
+    tracker: c?.tracker ?? null,
+    stage: c?.stage ?? null,
+    inspectionType: f(CF.inspectionType),
+    client: f(CF.client),
+    region: f(CF.region),
+    country: f(CF.country),
+    analysisTeam: f(CF.analysisTeam),
+    site: f(CF.site),
+    wtg: f(CF.wtg),
+    status: f(CF.subtaskStatus),
+    holdReason: f(CF.holdReason),
+    qiStatus: f(CF.qiStatus),
+    dueOn: date(f(CF.dueDate)),
+    createdOn: t.createdAt ? istDate(t.createdAt) : null,
   };
 }

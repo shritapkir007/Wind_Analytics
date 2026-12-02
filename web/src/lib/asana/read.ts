@@ -47,7 +47,7 @@ async function all<T>(path: string): Promise<T[]> {
   return out;
 }
 
-type RawTask = { gid: string; custom_fields?: { gid: string; display_value: string | null }[] };
+type RawTask = { gid: string; name?: string; created_at?: string; custom_fields?: { gid: string; display_value: string | null }[] };
 
 /** Open (incomplete) top-level tasks of one board, with their section name. */
 export async function readBoard(b: BoardSpec): Promise<OpenTask[]> {
@@ -57,12 +57,12 @@ export async function readBoard(b: BoardSpec): Promise<OpenTask[]> {
     if (b.only) return b.only.includes(n);
     return !(b.skip ?? []).includes(n);
   });
-  const fields = b.fields ? "custom_fields.gid,custom_fields.display_value" : "gid";
+  const fields = b.fields ? "name,created_at,custom_fields.gid,custom_fields.display_value" : "name,created_at";
   const out: OpenTask[] = [];
   for (const s of wanted) {
     const tasks = await all<RawTask>(`/tasks?section=${s.gid}&completed_since=now&opt_fields=${fields}`);
     for (const t of tasks)
-      out.push({ section: s.name, fields: Object.fromEntries((t.custom_fields ?? []).map((f) => [f.gid, f.display_value])) });
+      out.push({ gid: t.gid, name: t.name, createdAt: t.created_at, section: s.name, fields: Object.fromEntries((t.custom_fields ?? []).map((f) => [f.gid, f.display_value])) });
   }
   return out;
 }
