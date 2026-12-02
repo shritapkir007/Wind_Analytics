@@ -463,3 +463,13 @@ tracker (External differs only by Nordex, see above).
 Tables: `pipeline_counts (tracker, stage, date)`, `priority_sites`. In-app mode: leads record the
 day's counts on **Inventory** (prefilled with the last count) and manage priority sites; START FRESH
 keeps both (they are a running state, not history from the other sheets).
+
+### Database connections on Vercel (fixed 1 Dec 2026)
+Supabase's session pooler (port 5432) allows `pool_size` = 15 client connections in total. Vercel
+runs one copy per page and pauses copies between requests, and a paused copy kept its idle
+connections, so pages failed with `EMAXCONNSESSION max clients reached`. The app now uses
+node-postgres (`pg`) with `attachDatabasePool` from `@vercel/functions`, which keeps a copy alive
+just long enough to close idle connections before it is paused. Each copy opens at most 3
+connections (`DB_POOL_MAX`) and closes idle ones after 5 s (`DB_IDLE_MS`). Measured locally: 5
+connections while six pages load at once, 0 eight seconds later. Cloud connections are encrypted;
+`sslmode=disable` in `DATABASE_URL` turns that off.
