@@ -34,6 +34,16 @@ beforeAll(() => {
       if (!secs) return Response.json({ errors: [{ message: "Not a recognized ID" }] }, { status: 404 });
       return Response.json({ data: secs.map(([name], i) => ({ gid: `${m[1]}-${i}`, name })), next_page: null });
     }
+    const boardOf = u.searchParams.get("project");
+    if (boardOf) {
+      // missed-defect boards: every task
+      if (boardOf === "1212715159490708") return Response.json({ errors: [{ message: "Forbidden" }] }, { status: 403 });
+      const data = [
+        { gid: "d1", name: "Traverse", created_at: "2026-12-01T05:00:00Z", completed: false, assignee: { name: "Asha Rao" }, memberships: [{ project: { gid: boardOf }, section: { name: "Analysis Missed Checkpoints" } }], custom_fields: [{ gid: "1212715178638704", display_value: "Analysis" }, { gid: "1212715178638690", display_value: "Sev 4" }] },
+        { gid: "d2", name: "Beaver Creek", created_at: "2026-11-20T05:00:00Z", completed: false, assignee: null, memberships: [{ project: { gid: boardOf }, section: { name: "Reviewed" } }], custom_fields: [] },
+      ];
+      return Response.json({ data, next_page: null });
+    }
     const sec = u.searchParams.get("section")!;
     expect(u.searchParams.get("completed_since")).toBe("now");
     const [project, i] = sec.split("-");
@@ -51,7 +61,7 @@ describe("reading Asana", () => {
     const db = await getDb();
     const r = await syncAsana(db);
     expect(r?.error).toMatch(/Wind Analysis Pipeline: Asana 404.*cannot see this board/);
-    expect(r?.read).toBe(230 + 98 + 25 + 81 + 3);
+    expect(r?.read).toBe(230 + 98 + 25 + 81 + 3 + 2);
     // finished sections are never read
     expect(calls.some((c) => c.includes("1213956782776996-3"))).toBe(false);
     expect(calls.some((c) => c.includes("1210262316127969-1"))).toBe(false);
@@ -61,6 +71,10 @@ describe("reading Asana", () => {
     expect([get("zdt_dp", "pending_upload"), get("zdt_dp", "preprocessing")]).toEqual([25, 81]);
     expect([get("ext_qi", "eng_review"), get("ext", "quality_issues")]).toEqual([3, 3]);
     expect(rows.every((x) => x.date === "2026-12-02")).toBe(true);
+    // every task of the missed-defect board is stored; the Accurance board could not be read
+    const defects = await db.select().from(schema.asanaDefects);
+    expect(defects.map((d) => [d.board, d.name, d.analyst, d.reviewed, d.loggedOn])).toEqual(expect.arrayContaining([["missed", "Traverse", "Asha Rao", false, "2026-12-01"], ["missed", "Beaver Creek", null, true, "2026-11-20"]]));
+    expect(r?.error).toMatch(/Accurance missed defects \(all tasks\): Asana 403/);
     // boards that failed wrote nothing
     expect(rows.some((x) => x.tracker === "critical")).toBe(false);
     expect(BOARDS).toHaveLength(8);

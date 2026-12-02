@@ -36,6 +36,13 @@
       "when": 1796211747418,
       "tag": "0004_asana_morning",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796213397035,
+      "tag": "0005_asana_defects",
+      "breakpoints": true
     }
   ]
 }

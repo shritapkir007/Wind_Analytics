@@ -117,3 +117,11 @@ test("Asana parallel run: comparison on Data Sources and the admin switch both w
   await page.getByRole("button", { name: "Switch back to the Inventory sheet" }).click();
   await expect(page.getByText("Dashboard pipeline cards use:")).toContainText("Inventory sheet", { timeout: 30_000 });
 });
+
+test("dashboard period links for missed defects never break the page", async ({ page }) => {
+  for (const q of ["md=day", "md=week", "md=month", "md=range&mdFrom=2026-11-01&mdTo=2026-11-15", "md=range&mdFrom=bad&mdTo=", "md=nonsense"]) {
+    const res = await page.goto(`/dashboard?${q}`);
+    expect(res?.status(), q).toBe(200);
+    await expect(page.getByRole("heading", { name: "Quality & audit" })).toBeVisible();
+  }
+});

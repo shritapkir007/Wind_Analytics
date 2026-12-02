@@ -3,8 +3,8 @@ import { and, eq } from "drizzle-orm";
 import { schema, type DB } from "../db";
 import { nowIso, todayIST } from "../config";
 import { TRACKERS } from "../pipeline";
-import { countStages } from "./boards";
-import { asanaConfigured, readAllBoards } from "./read";
+import { DEFECT_BOARDS, countStages, toLoggedDefect } from "./boards";
+import { asanaConfigured, readAllBoards, readDefectBoard } from "./read";
 
 /** The team counts the Inventory sheet around 09:30 IST; the first Asana count after this is kept for the comparison. */
 export function morningReached(now = new Date(), at = process.env.ASANA_MORNING_AT ?? "09:30"): boolean {
@@ -44,6 +44,20 @@ export async function syncAsana(db: DB): Promise<{ read: number; inserted: numbe
         }),
       );
   });
+  // missed-defect boards: every task, replaced board by board
+  let defects = 0;
+  for (const b of DEFECT_BOARDS) {
+    try {
+      const rows = (await readDefectBoard(b)).map((t) => ({ ...toLoggedDefect(b, t), syncedAt: at }));
+      await db.transaction(async (tx) => {
+        await tx.delete(schema.asanaDefects).where(eq(schema.asanaDefects.board, b.id));
+        for (let i = 0; i < rows.length; i += 500) await tx.insert(schema.asanaDefects).values(rows.slice(i, i + 500));
+      });
+      defects += rows.length;
+    } catch (e) {
+      errors[`defects_${b.id}`] = `${b.id === "missed" ? "Master missed defects" : "Accurance missed defects"} (all tasks): ${(e as Error).message}`;
+    }
+  }
   const err = Object.values(errors).join("; ");
-  return { read: tasks, inserted: counts.length, updated: 0, deleted: 0, ...(err ? { error: err } : {}) };
+  return { read: tasks + defects, inserted: counts.length + defects, updated: 0, deleted: 0, ...(err ? { error: err } : {}) };
 }

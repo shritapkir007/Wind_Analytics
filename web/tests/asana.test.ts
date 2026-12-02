@@ -81,3 +81,63 @@ describe("Asana counting rules (decision 2 Dec)", () => {
     expect(new Set(rows.map((r) => r.tracker))).toEqual(new Set(["skyspecs"]));
   });
 });
+
+describe("missed defects (decision 2 Dec: analyst = assignee)", async () => {
+  const { DEFECT_BOARDS, toLoggedDefect } = await import("@/lib/asana/boards");
+  const missed = DEFECT_BOARDS[0];
+  const raw = (over: Partial<Parameters<typeof toLoggedDefect>[1]> = {}) => ({
+    gid: "1",
+    name: " Kentish  Flats ",
+    created_at: "2026-12-01T20:00:00.000Z", // 2 Dec 01:30 in India
+    completed: false,
+    assignee: { name: "Asha Rao" },
+    memberships: [{ project: { gid: missed.project }, section: { name: "Analysis Missed Checkpoints" } }],
+    custom_fields: [
+      { gid: "1212715178638704", display_value: "Analysis" },
+      { gid: "1212715178638690", display_value: "Sev 4" },
+      { gid: "1212715179091642", display_value: "Crack, Erosion" },
+      { gid: "1212671693756596", display_value: "T-14" },
+    ],
+    ...over,
+  });
+
+  it("reads one task: India date, assignee, fields, reviewed by section or completion", () => {
+    expect(toLoggedDefect(missed, raw())).toMatchObject({ name: "Kentish Flats", loggedOn: "2026-12-02", analyst: "Asha Rao", workType: "Analysis", severity: "Sev 4", defectType: "Crack, Erosion", wtg: "T-14", reviewed: false });
+    expect(toLoggedDefect(missed, raw({ memberships: [{ project: { gid: missed.project }, section: { name: "Reviewed" } }] })).reviewed).toBe(true);
+    expect(toLoggedDefect(missed, raw({ completed: true })).reviewed).toBe(true);
+    expect(toLoggedDefect(missed, raw({ assignee: null })).analyst).toBeNull();
+    expect(toLoggedDefect(DEFECT_BOARDS[1], raw({ custom_fields: [{ gid: "1212715197615513", display_value: "4" }] })).severity).toBe("Sev 4");
+  });
+});
+
+describe("defect periods", async () => {
+  const { defectRange, summarizeDefects } = await import("@/lib/domain/defects");
+  it("day, week (from Monday), month, range", () => {
+    // Wed 2 Dec 2026
+    expect(defectRange("day", "2026-12-02")).toEqual({ from: "2026-12-02", to: "2026-12-02" });
+    expect(defectRange("week", "2026-12-02")).toEqual({ from: "2026-11-30", to: "2026-12-02" });
+    expect(defectRange("month", "2026-12-02")).toEqual({ from: "2026-12-01", to: "2026-12-02" });
+    expect(defectRange("range", "2026-12-02", "2026-11-10", "2026-11-20")).toEqual({ from: "2026-11-10", to: "2026-11-20" });
+    expect(defectRange("range", "2026-12-02", "2026-11-20", "2026-11-10")).toEqual({ from: "2026-11-10", to: "2026-11-20" });
+    expect(defectRange("range", "2026-12-02", "bad")).toEqual({ from: "2026-11-03", to: "2026-12-02" });
+  });
+
+  it("counts what was logged in the range, per analyst, stage, severity and each defect type", () => {
+    const row = (loggedOn: string, analyst: string | null, workType: string, severity: string, defectType: string, reviewed: boolean) => ({ gid: `${loggedOn}${analyst}${workType}`, board: "missed", name: "x", loggedOn, analyst, workType, severity, defectType, wtg: null, reviewed, section: null, syncedAt: "" });
+    const s = summarizeDefects(
+      [
+        row("2026-12-01", "Asha Rao", "Analysis", "Sev 4", "Crack, Erosion", true),
+        row("2026-12-02", "Asha Rao", "FQC", "Sev 3", "Crack", false),
+        row("2026-12-02", null, "Analysis", "Sev 5", "Split", false),
+        row("2026-11-20", "Ravi Menon", "Prescreen", "Sev 3", "Crack", true), // outside
+      ],
+      { from: "2026-11-30", to: "2026-12-02" },
+    );
+    expect(s.total).toBe(3);
+    expect(s.awaitingReview).toBe(2);
+    expect(s.byAnalyst).toEqual([{ key: "Asha Rao", n: 2 }, { key: "Unassigned", n: 1 }]);
+    expect(s.byWorkType).toEqual([{ key: "Analysis", n: 2 }, { key: "FQC", n: 1 }]);
+    expect(s.byDefectType).toEqual([{ key: "Crack", n: 2 }, { key: "Erosion", n: 1 }, { key: "Split", n: 1 }]);
+    expect(s.rows[0].loggedOn).toBe("2026-12-02");
+  });
+});

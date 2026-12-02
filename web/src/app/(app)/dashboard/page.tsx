@@ -8,6 +8,8 @@ import { addDays, fmtDate, monthStart } from "@/lib/domain/dates";
 import { dayStatus, deliverySummary, headcount, latestOutputDay, outputSummary, submissionsInScope, teamPerformance, teamTotals, upcomingLeave } from "@/lib/domain/metrics";
 import { asanaPanelsView, pipelineView, prioritySites } from "@/lib/domain/pipeline";
 import { getPipelineSource } from "@/lib/domain/settings";
+import { defectRange, defectsView } from "@/lib/domain/defects";
+import { DefectsCard } from "@/components/defects-card";
 import { canApproveFor, getDataMode, whoAmI } from "@/lib/entry/store";
 import { FAMILIES } from "@/lib/processes";
 import { isDone } from "@/lib/pipeline";
@@ -22,16 +24,20 @@ export const dynamic = "force-dynamic";
 
 const GROUPS = ["External Blade", "Internal Blade", "Zero Down Time", "Uploads"] as const;
 
-export default async function Dashboard() {
+export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const sp = await searchParams;
+  const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
+  const md = (["day", "week", "month", "range"] as const).find((p) => p === one("md")) ?? "week";
   const user = await currentUser();
   const [ds, mode] = await Promise.all([getDataset(), getDataMode()]);
   const today = ds.today;
   const month = { from: monthStart(today), to: today };
   const db = await getDb();
   const source = await getPipelineSource();
-  const [pipeline, panels, sites, openAlerts] = await Promise.all([
+  const [pipeline, panels, defects, sites, openAlerts] = await Promise.all([
     pipelineView(today, 60, source),
     asanaPanelsView(today),
+    defectsView(defectRange(md, today, one("mdFrom"), one("mdTo"))),
     prioritySites(),
     db.select().from(schema.alerts).where(isNull(schema.alerts.resolvedAt)),
   ]);
@@ -131,13 +137,16 @@ export default async function Dashboard() {
 
       {/* ---------------- quality & audit (Asana only) ---------------- */}
       <SectionTitle aside={<Link href="/data-sources#asana" className="text-accent hover:underline">From Asana</Link>}>Quality &amp; audit</SectionTitle>
-      {panels.every((p) => !p.asOf) ? (
+      {panels.every((p) => !p.asOf) && !defects.syncedAt ? (
         <Empty title="Waiting for Asana">Critical damages and missed defects appear here after the first sync that reads Asana (ASANA_TOKEN in Vercel).</Empty>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {panels.map((v) => (
-            <TrackerCard key={v.tracker.id} v={v} today={today} />
-          ))}
+        <div className="grid gap-3 xl:grid-cols-3">
+          {panels
+            .filter((v) => v.tracker.id === "critical")
+            .map((v) => (
+              <TrackerCard key={v.tracker.id} v={v} today={today} />
+            ))}
+          <DefectsCard period={md} range={defectRange(md, today, one("mdFrom"), one("mdTo"))} missed={defects.missed} accurance={defects.accurance} />
         </div>
       )}
 
