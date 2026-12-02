@@ -331,6 +331,9 @@ export const asanaCounts = pgTable(
     date: d("date").notNull(),
     count: doublePrecision("count").notNull(),
     capturedAt: ts("captured_at").notNull(),
+    /** First count at or after the morning count time (default 09:30 IST), kept all day: compared with the sheet. */
+    morningCount: doublePrecision("morning_count"),
+    morningAt: ts("morning_at"),
   },
   (t) => [primaryKey({ columns: [t.tracker, t.stage, t.date] }), index("asana_date_idx").on(t.date)],
 );
