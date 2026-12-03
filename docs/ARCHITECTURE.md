@@ -254,9 +254,15 @@ The target used is always shown next to each productivity figure. The `Target` t
 The per-person targets in the leave tracker's `Team` tab (a January snapshot that is no longer
 maintained) differ from these and are **not** used.
 
-### 6.4 Deliveries (from `Active ZV`, per stream External / Internal / ZDT)
+### 6.4 Deliveries (per stream External / Internal / ZDT)
 
-* **Delivered (period)** = Σ `Delivered/Day` (verified: External delivered = total of `Ext_FQC`).
+* **Delivered (period)** = FQC output from `User Input` (decision 3 Dec 2026: for all three
+  inspections the FQC output is the delivery), in both data modes: External = `Ext_FQC`;
+  Internal = `Int_FQC` + `Full Internal Inspection(P+A+FQC)`; ZDT = `ZDT FQC` +
+  `ZDT Pitch Beraring FQC`. QI Resolved is rework, not a delivery. The `Active ZV`
+  `Delivered/Day` column is no longer used. In app mode a typed delivered figure wins.
+  Code: `DELIVERED_FROM` / `deliveredFromFqc` in `src/lib/domain/dataset.ts`.
+* The other figures below still come from `Active ZV` (sheets mode) or the in-app inventory form.
 * **Uploaded (period)** = Σ `Upload/Day`.
 * **Pending deliveries** = `Current Inventory` on the latest date with data.
 * **Quality issues open** = `Quality Issue` on the latest date; trend shown daily.
