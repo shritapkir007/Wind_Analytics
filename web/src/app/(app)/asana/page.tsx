@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ExternalLink, X } from "lucide-react";
+import { AlertTriangle, ExternalLink, X } from "lucide-react";
 import { todayIST } from "@/lib/config";
 import { explore, FILTER_FIELDS, NOT_SET, type Count, type ExplorerFilters, type FilterKey } from "@/lib/domain/asana-explorer";
 import { BOARDS } from "@/lib/asana/boards";
@@ -34,14 +34,14 @@ const show = (k: FilterKey, v: string) => (k === "board" ? (BOARD_LABEL[v] ?? v)
 export default async function AsanaExplorer({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const one = (k: string) => (typeof sp[k] === "string" && sp[k] ? (sp[k] as string) : undefined);
-  const f: ExplorerFilters = { overdue: one("overdue") === "1", q: one("q") };
+  const f: ExplorerFilters = { overdue: one("overdue") === "1", inWork: one("inwork") === "1", q: one("q") };
   for (const k of Object.keys(FILTER_FIELDS) as FilterKey[]) f[k] = one(k);
   const today = todayIST();
   const x = await explore(f, today);
 
   const href = (over: Partial<Record<string, string | undefined>>) => {
     const p = new URLSearchParams();
-    for (const [k, v] of Object.entries({ ...Object.fromEntries((Object.keys(FILTER_FIELDS) as FilterKey[]).map((k) => [k, f[k]])), overdue: f.overdue ? "1" : undefined, q: f.q, ...over })) if (v) p.set(k, v);
+    for (const [k, v] of Object.entries({ ...Object.fromEntries((Object.keys(FILTER_FIELDS) as FilterKey[]).map((k) => [k, f[k]])), overdue: f.overdue ? "1" : undefined, inwork: f.inWork ? "1" : undefined, q: f.q, ...over })) if (v) p.set(k, v);
     const s = p.toString();
     return `/asana${s ? `?${s}` : ""}`;
   };
@@ -110,12 +110,26 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
                 <label className="flex items-end gap-2 pb-2 text-[13px] text-ink">
                   <input key={`overdue=${f.overdue}`} type="checkbox" name="overdue" value="1" defaultChecked={f.overdue} className="h-4 w-4 accent-[var(--accent)]" /> Past customer delivery date
                 </label>
+                <label className="flex items-end gap-2 pb-2 text-[13px] text-ink">
+                  <input key={`inwork=${f.inWork}`} type="checkbox" name="inwork" value="1" defaultChecked={f.inWork} className="h-4 w-4 accent-[var(--accent)]" /> Only Prescreen, Analysis, FQC
+                </label>
                 <div className="flex items-end gap-2">
                   <button className="h-9 rounded-lg bg-accent px-3 text-[13px] font-medium text-accent-ink">Apply</button>
                   <Link href="/asana" className="flex h-9 items-center rounded-lg border border-line-strong px-3 text-[13px] text-ink hover:bg-surface-2">Clear all</Link>
                 </div>
+                <div className="flex items-end sm:col-span-2">
+                  <Link
+                    href={href({ overdue: "1", inwork: "1", section: undefined })}
+                    aria-pressed={Boolean(f.overdue && f.inWork)}
+                    className={`flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium ${f.overdue && f.inWork ? "border-warning bg-warning/15 text-ink" : "border-warning/60 text-ink hover:bg-warning/10"}`}
+                    title="Open tasks past the customer delivery date that the team is working on (Prescreen, Analysis, FQC). Keeps your other filters."
+                  >
+                    <AlertTriangle size={14} className="text-warning" aria-hidden /> Late in Prescreen · Analysis · FQC
+                    <span className="tnum ml-0.5 rounded-md bg-warning/20 px-1.5 text-[12px]">{x.lateInWork.toLocaleString("en-IN")}</span>
+                  </Link>
+                </div>
               </AutoSubmitForm>
-              {(active.length > 0 || f.overdue || f.q) && (
+              {(active.length > 0 || f.overdue || f.inWork || f.q) && (
                 <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Active filters">
                   {active.map((k) => (
                     <li key={k}>
@@ -126,7 +140,12 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
                   ))}
                   {f.overdue && (
                     <li>
-                      <Link href={href({ overdue: undefined })} className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] text-accent">Overdue <X size={12} aria-label="remove" /></Link>
+                      <Link href={href({ overdue: undefined })} className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] text-accent">Past delivery date <X size={12} aria-label="remove" /></Link>
+                    </li>
+                  )}
+                  {f.inWork && (
+                    <li>
+                      <Link href={href({ inwork: undefined })} className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] text-accent">Prescreen · Analysis · FQC only <X size={12} aria-label="remove" /></Link>
                     </li>
                   )}
                   {f.q && (

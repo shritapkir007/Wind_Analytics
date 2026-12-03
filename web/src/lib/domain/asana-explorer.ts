@@ -19,7 +19,12 @@ export const FILTER_FIELDS = {
 } as const satisfies Record<string, keyof ExplorerRow>;
 
 export type FilterKey = keyof typeof FILTER_FIELDS;
-export type ExplorerFilters = Partial<Record<FilterKey, string>> & { overdue?: boolean; q?: string };
+export type ExplorerFilters = Partial<Record<FilterKey, string>> & { overdue?: boolean; inWork?: boolean; q?: string };
+
+/** Sections where the team itself is working the task (not waiting on the customer, pilots or uploads). */
+export const IN_WORK_SECTIONS = ["Prescreen", "Analysis", "FQC"];
+const inWork = (r: ExplorerRow) => IN_WORK_SECTIONS.includes(r.section.trim());
+const late = (r: ExplorerRow, today: string) => Boolean(r.dueOn && r.dueOn < today);
 
 export const NOT_SET = "(not set)";
 const val = (r: ExplorerRow, k: FilterKey) => (r[FILTER_FIELDS[k]] as string | null) ?? NOT_SET;
@@ -30,7 +35,8 @@ function matches(r: ExplorerRow, f: ExplorerFilters, today: string, skip?: Filte
     const want = f[k];
     if (want && val(r, k) !== want) return false;
   }
-  if (f.overdue && !(r.dueOn && r.dueOn < today)) return false;
+  if (f.overdue && !late(r, today)) return false;
+  if (f.inWork && !inWork(r)) return false;
   if (f.q) {
     const q = f.q.toLowerCase();
     if (![r.name, r.site, r.wtg, r.client].some((x) => x?.toLowerCase().includes(q))) return false;
@@ -55,7 +61,8 @@ export function exploreRows(all: ExplorerRow[], f: ExplorerFilters, today: strin
   return {
     rows,
     total: rows.length,
-    overdue: rows.filter((r) => r.dueOn && r.dueOn < today).length,
+    overdue: rows.filter((r) => late(r, today)).length,
+    lateInWork: rows.filter((r) => late(r, today) && inWork(r)).length,
     onHold: rows.filter((r) => /on hold/i.test(r.status ?? "")).length,
     inQi: rows.filter((r) => /quality issue$/i.test(r.status ?? "") || r.board === "qi").length,
     by: {
