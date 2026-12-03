@@ -195,7 +195,7 @@ export function buildReport(ds: Dataset, kind: ReportKind, range: { from: string
   }
 
   rep.tables.push({
-    title: "Delivery performance (Active ZV)",
+    title: "Delivery performance (FQC output; inventory from Active ZV)",
     columns: ["Stream", "Delivered", "Uploaded", "Pending (end)", "Open QI (end)", "Duplicates", "Late uploads", "Delivery rate"],
     rows: del.map((d) => [d.stream, r2(d.delivered), r2(d.uploaded), r2(d.inventory), d.qualityIssues, d.duplicates, d.lateUploads, pct(d.deliveryRatePct)]),
   });

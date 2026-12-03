@@ -22,15 +22,35 @@ async function latestGoodRunId(): Promise<number | null> {
 }
 
 /**
- * In data mode "app", Delivered per stream is calculated from logged FQC output, the same way the
- * old Active ZV sheet did (checked on 2 Jan 2026: External = Ext_FQC; Internal = Int_FQC;
- * ZDT = ZDT FQC + ZDT QI Resolved). A lead can still type a delivered figure (deliveredManual).
+ * Delivered per stream = the FQC output logged that day (decision 3 Dec 2026: for all three
+ * inspections the FQC output is the delivery). Used in both data modes, so the Active ZV
+ * "Delivered/Day" column is no longer read. Full Internal Inspection (P+A+FQC) ends with FQC, so it
+ * is a delivery too; QI Resolved is rework, not a delivery. In app mode a lead can still type a
+ * delivered figure (deliveredManual), which wins.
  */
 export const DELIVERED_FROM: Record<Stream, string[]> = {
   External: ["Ext_FQC"],
-  Internal: ["Int_FQC"],
-  ZDT: ["ZDT FQC", "ZDT Pitch Beraring FQC", "ZDT QI Resolved"],
+  Internal: ["Int_FQC", "Full Internal Inspection(P+A+FQC)"],
+  ZDT: ["ZDT FQC", "ZDT Pitch Beraring FQC"],
 };
+
+type DeliveryRow = Omit<typeof schema.deliveryDaily.$inferSelect, "hash" | "stream"> & { stream: Stream };
+
+/** Pure: replace each row's delivered with the day's FQC output; add rows for days that only have FQC output. */
+export function deliveredFromFqc(rows: DeliveryRow[], subs: { date: string; entries: Record<string, number> }[]): DeliveryRow[] {
+  const sums = new Map<string, number>();
+  for (const sub of subs)
+    for (const [stream, cols] of Object.entries(DELIVERED_FROM))
+      for (const c of cols) if (sub.entries[c]) sums.set(`${stream}|${sub.date}`, (sums.get(`${stream}|${sub.date}`) ?? 0) + sub.entries[c]);
+  const out = rows.map((d) => (d.deliveredManual ? d : { ...d, delivered: Math.round((sums.get(`${d.stream}|${d.date}`) ?? 0) * 100) / 100 }));
+  const have = new Set(out.map((d) => `${d.stream}|${d.date}`));
+  for (const [k, v] of sums) {
+    if (have.has(k)) continue;
+    const [stream, date] = k.split("|");
+    out.push({ stream: stream as Stream, date, delivered: Math.round(v * 100) / 100, expected: 0, uploaded: 0, inventory: 0, qualityIssues: 0, duplicates: 0, lateUploads: 0, auditCount: 0, deliveredManual: false, enteredBy: null, updatedAt: null });
+  }
+  return out;
+}
 
 async function loadBase(runId: number | null, version: number, mode: "sheets" | "app", today: string): Promise<Cached> {
   const db = await withDbTimeout(getDb(), "connecting");
@@ -44,21 +64,11 @@ async function loadBase(runId: number | null, version: number, mode: "sheets" | 
     db.select().from(schema.overtimeEntries),
     db.select().from(schema.referenceValues),
   ]), "loading dashboard data", 60_000);
-  let deliveryRows = delivery.map(({ hash: _h, ...d }) => ({ ...d, stream: d.stream as Stream }));
-  if (mode === "app") {
-    const sums = new Map<string, number>();
-    for (const sub of subs)
-      for (const [stream, cols] of Object.entries(DELIVERED_FROM))
-        for (const c of cols) if (sub.entries[c]) sums.set(`${stream}|${sub.date}`, (sums.get(`${stream}|${sub.date}`) ?? 0) + sub.entries[c]);
-    deliveryRows = deliveryRows.map((d) => (d.deliveredManual ? d : { ...d, delivered: Math.round((sums.get(`${d.stream}|${d.date}`) ?? 0) * 100) / 100 }));
-    // Days with FQC output but no inventory row yet still count as delivered.
-    const have = new Set(deliveryRows.map((d) => `${d.stream}|${d.date}`));
-    for (const [k, v] of sums) {
-      if (have.has(k)) continue;
-      const [stream, date] = k.split("|");
-      deliveryRows.push({ stream: stream as Stream, date, delivered: Math.round(v * 100) / 100, expected: 0, uploaded: 0, inventory: 0, qualityIssues: 0, duplicates: 0, lateUploads: 0, auditCount: 0, deliveredManual: false, enteredBy: null, updatedAt: null });
-    }
-  }
+  // Sheet rows never carry a typed figure, so in sheets mode every day comes from FQC output.
+  const deliveryRows = deliveredFromFqc(
+    delivery.map(({ hash: _h, ...d }) => ({ ...d, stream: d.stream as Stream, deliveredManual: mode === "app" && d.deliveredManual })),
+    subs,
+  );
   return {
     runId,
     version,

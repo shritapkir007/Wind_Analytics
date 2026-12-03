@@ -89,7 +89,7 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
         </Card>
 
         <Card id="streams">
-          <CardHeader title={`Delivery counts per stream · ${fmtDate(date, true)}`} subtitle="External = Ext FQC · Internal = Int FQC · ZDT = ZDT FQC + ZDT Pitch Bearing FQC + ZDT QI Resolved (delivered is calculated unless typed)" />
+          <CardHeader title={`Delivery counts per stream · ${fmtDate(date, true)}`} subtitle="External = Ext FQC · Internal = Int FQC + Full Internal Inspection · ZDT = ZDT FQC + ZDT Pitch Bearing FQC (delivered is calculated from FQC output unless typed)" />
           <CardBody>
             <InventoryForm key={date} date={date} today={today} rows={rows} />
           </CardBody>
