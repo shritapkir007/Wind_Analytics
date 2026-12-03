@@ -47,6 +47,13 @@ function render(c: Cell): ReactNode {
   ) : (
     <span className={c.tone ? TONE[c.tone] : undefined}>{text}</span>
   );
+  // Links to other sites (Asana, Insights) open in a new tab.
+  if (c.href && /^https?:\/\//.test(c.href))
+    return (
+      <a href={c.href} target="_blank" rel="noopener noreferrer" className="font-medium text-ink hover:text-accent hover:underline">
+        {inner}
+      </a>
+    );
   return c.href ? (
     <Link href={c.href} className="font-medium text-ink hover:text-accent hover:underline">
       {inner}

@@ -195,13 +195,14 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
           </div>
 
           <Card>
-            <CardHeader title={`Tasks (${x.total.toLocaleString("en-IN")})`} subtitle="Search, sort and download as CSV · the link opens the task in Asana" />
+            <CardHeader title={`Tasks (${x.total.toLocaleString("en-IN")})`} subtitle="Search, sort and download as CSV · the task name opens it in Asana · Open WTG opens it in Zeitview Insights" />
             <DataTable
               filename="asana-tasks"
               pageSize={25}
               initialSort={{ key: "due", desc: false }}
               columns={[
                 { key: "task", header: "Task" },
+                { key: "insights", header: "Insights" },
                 { key: "board", header: "Board", hideOnMobile: true },
                 { key: "section", header: "Section" },
                 { key: "counted", header: "Counted as", hideOnMobile: true },
@@ -214,6 +215,7 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
               ]}
               rows={x.rows.map((r) => ({
                 task: { v: r.name, label: r.name, href: `https://app.asana.com/0/${BOARD_PROJECT[r.board]}/${r.gid}` },
+                insights: r.insightsUrl ? { v: r.insightsUrl, label: "Open\u00a0WTG\u00a0↗", href: r.insightsUrl, tone: "good" } : { v: null, label: "—" },
                 board: BOARD_LABEL[r.board] ?? r.board,
                 section: r.section,
                 counted: stageLabel(r.tracker, r.stage),
