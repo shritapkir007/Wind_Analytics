@@ -153,9 +153,19 @@ Every KPI is a SQL view over these tables, so each number can be traced to rows
 * **Auth**: a Google Cloud service account with Sheets API read-only scope
   (`spreadsheets.readonly`). The three sheets are shared with it as *Viewer*. Its key lives only
   in server environment variables.
-* **Schedule**: every 15 min, 06:30–23:15 IST, plus a full sync at 02:00 IST, by the GitHub Actions
-  workflow `.github/workflows/wind-ops-sync.yml` calling the protected route `/api/sync`
-  (any scheduler that can send `Authorization: Bearer <CRON_SECRET>` works).
+* **Schedule** (two layers, decided 3 Dec 2026):
+  1. **On page open**: when someone opens any page and no sync has started in the last 15 minutes,
+     a quick sync runs in the background after the page is sent (`syncIfStale` in
+     `src/lib/sync/run.ts`, called with `after()` from `src/app/(app)/layout.tsx`). A Postgres
+     advisory lock makes many pages opened at once start only one sync. Runs show as trigger
+     `auto · page opened`. On by default on Vercel; `AUTO_SYNC=0` turns it off.
+  2. **External scheduler** (cron-job.org) calling `POST /api/sync?mode=quick` every 15 minutes and
+     `POST /api/sync?mode=full` at 02:00 IST, with header `Authorization: Bearer <CRON_SECRET>`
+     (`CRON_SECRET` is a Vercel environment variable). This keeps data fresh when nobody has the
+     app open. The GitHub Actions workflow `.github/workflows/wind-ops-sync.yml` can do the same,
+     but GitHub runs schedules late or not at all on quiet repositories (about 3 runs a day were
+     seen instead of every 15 minutes), so it is kept only as a fallback and stays off unless the
+     repository variable `WIND_OPS_SYNC_ENABLED` is `true`.
 * **Manual refresh**: "Sync now" button (admin/manager) → same route.
 * **Per tab**: `spreadsheets.values.batchGet` (FORMATTED_VALUE) → parse → validate (zod) →
   compute `row_hash` per business key → upsert changed rows, mark vanished keys deleted →

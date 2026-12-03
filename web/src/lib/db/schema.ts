@@ -157,7 +157,7 @@ export const referenceValues = pgTable("reference_values", {
 export const syncRuns = pgTable("sync_runs", {
   id: serial("id").primaryKey(),
   mode: text("mode").notNull(), // quick | full
-  trigger: text("trigger").notNull(), // schedule | manual | startup
+  trigger: text("trigger").notNull(), // schedule | manual | startup | auto (page opened)
   triggeredBy: text("triggered_by"),
   startedAt: ts("started_at").notNull(),
   finishedAt: ts("finished_at"),

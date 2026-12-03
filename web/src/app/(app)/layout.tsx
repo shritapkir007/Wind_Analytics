@@ -1,11 +1,15 @@
 import { Suspense } from "react";
+import { after } from "next/server";
 import { count, desc, eq, isNull } from "drizzle-orm";
 import { Shell } from "@/components/shell";
 import { currentUser } from "@/auth";
 import { getDb, schema, withDbTimeout } from "@/lib/db";
 import { canApproveFor, getDataMode, whoAmI } from "@/lib/entry/store";
+import { autoSyncEnabled, syncIfStale } from "@/lib/sync/run";
 
 export const dynamic = "force-dynamic";
+// Room for a background sync started after the page is sent (see syncIfStale).
+export const maxDuration = 300;
 
 function ago(iso: string) {
   const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
@@ -34,6 +38,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     const byKey = new Map(emps.map((e) => [e.key, e]));
     pending = [...leave, ...ot].filter((r) => r.k && canApproveFor(me, byKey.get(r.k))).length;
   }
+  // Data older than 15 minutes: refresh in the background once this page has been sent.
+  if (autoSyncEnabled())
+    after(() =>
+      syncIfStale().catch((e) => console.error("[auto sync]", e instanceof Error ? e.message : e)),
+    );
   const last = runs[0];
   const lastGood = runs.find((r) => r.status === "success" || r.status === "partial");
   const sync = !last
