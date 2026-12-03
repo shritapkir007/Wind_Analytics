@@ -182,6 +182,17 @@ export function TrackerCard({ v, today }: { v: TrackerView; today: string }) {
           );
         })}
       </ul>
+      {v.raised != null && v.raised > 0 && (
+        <p className="mt-3 border-t border-line pt-2 text-[11.5px] text-muted">
+          {cardHref ? (
+            <Link href={`${cardHref}&raised=only`} className="hover:text-accent hover:underline" title="Subtask Status other than Priority, In Progress or Not Started (On Hold, Quality Issue, QI Resolved, Review Completed, Complete): with Ops / Engineering or not being worked, so not counted above">
+              +{n(v.raised)} not in active work (on hold, QI …), not counted
+            </Link>
+          ) : (
+            <span title="Subtask Status other than Priority, In Progress or Not Started (On Hold, Quality Issue, QI Resolved, Review Completed, Complete)">+{n(v.raised)} not in active work (on hold, QI …), not counted</span>
+          )}
+        </p>
+      )}
     </article>
   );
 }

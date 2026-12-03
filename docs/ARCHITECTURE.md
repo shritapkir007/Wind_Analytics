@@ -511,6 +511,16 @@ wins). Rules live in `web/src/lib/asana/boards.ts`:
 Tasks in sections no rule covers are stored as `_unsorted` (and pipeline/QI tasks of other inspection
 types as diagnostics) so they show in the comparison instead of disappearing.
 
+**Only tasks in active work are counted** (decision 3 Dec 2026). On the Wind Analysis Pipeline and
+the two Holding Queues a task counts in its section/stage only when its *Subtask Status - Wind* is
+**Priority, In Progress or Not Started** (or not set). Any other status — On Hold, Quality Issue,
+Quality Issue RESOLVED, Review Completed, Complete — means the WTG is with Ops / Engineering or not
+being worked, so it is stored in the `_raised` diagnostic stage instead: not in any total, shown on
+each Dashboard card as "+N not in active work, not counted" (linking to them) and as its own row in
+the Asana-vs-sheet comparison. The QI board is not affected (its tasks are the quality issues). The
+Asana explorer leaves these tasks out by default too, with a switch (*Not in active work*: Not
+counted / Counted too / Only these) and a card listing them by status.
+
 **Like-for-like comparison (fixed 2 Dec).** The team counts the sheet around 09:30 IST, but the app
 reads Asana all day. Each day's row keeps `count` (latest read) and `morning_count` (first read at or
 after `ASANA_MORNING_AT`, default 09:30 IST); the comparison uses the morning count and shows the latest
