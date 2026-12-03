@@ -560,6 +560,11 @@ board, section, tracker, stage, inspection type, client, region, country, analys
 reason, text search, past delivery date. **Every filter takes several values** (a dropdown of checkboxes,
 applied when the list closes; URL `client=A&client=B`; Status is grouped into active work and not in
 active work). *Not in active work* stays a single choice (not counted / counted too / only these).
+The explorer opens on the **Wind Analysis Pipeline** board (decision 3 Dec): with no Board in the URL
+and no Tracker, Board = pipeline. A Tracker link (Dashboard cards, e.g. External Quality Issues or the
+holding queues) opens on every board, since those tasks live on other boards. Unticking the board or
+removing its chip writes `board=all`. The *Quality issues* KPI counts the QI board with every filter
+but Board.
 Statuses picked by hand are shown even when they are not in active work, so picking *Quality Issue*
 lists those tasks without changing the *Not in active work* switch. KPIs, click-to-filter breakdowns, and a sortable task table
 with CSV export and links to Asana. Each task also links to its WTG in Zeitview Insights (*Open WTG*,

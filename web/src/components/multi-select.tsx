@@ -20,12 +20,15 @@ export function MultiSelect({
   options,
   selected,
   allLabel = "All",
+  emptyValue,
 }: {
   id: string;
   name: string;
   options: MultiOption[];
   selected: string[];
   allLabel?: string;
+  /** Sent when nothing is ticked (for a filter whose default is not "all"). */
+  emptyValue?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string[]>(selected);
@@ -73,6 +76,7 @@ export function MultiSelect({
       {picked.map((v) => (
         <input key={v} type="hidden" name={name} value={v} />
       ))}
+      {picked.length === 0 && emptyValue && <input type="hidden" name={name} value={emptyValue} />}
       <button
         id={id}
         type="button"

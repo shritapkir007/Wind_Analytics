@@ -233,6 +233,15 @@ describe("Asana explorer", async () => {
     expect(exploreRows(all, { team: ["Zeitview"], hold: ["Reshoot", "(not set)"] }, today).total).toBe(3);
   });
 
+  it("the Quality issues count ignores the Board filter (the explorer opens on the pipeline)", () => {
+    const row = (board: string, client = "GE") => ({ board, gid: String(Math.random()), name: "x", section: board === "qi" ? "Ops - Action Needed" : "Analysis", tracker: "ext", stage: "zv_analysis", inspectionType: "Blade External", client, region: "NORAM", country: "US", analysisTeam: "Zeitview", site: "S", wtg: "W", status: "In Progress", holdReason: null, qiStatus: null, dueOn: null, createdOn: "2026-11-01", syncedAt: "" });
+    const all = [row("pipeline"), row("pipeline"), row("qi"), row("qi", "Vestas")] as never[];
+    const x = exploreRows(all, { board: ["pipeline"] }, "2026-12-03");
+    expect(x.total).toBe(2);
+    expect(x.inQi).toBe(2);
+    expect(exploreRows(all, { board: ["pipeline"], client: ["Vestas"] }, "2026-12-03").inQi).toBe(1);
+  });
+
   it("the Dashboard stage counts leave out tasks not in active work in Prescreen / Analysis / FQC only", () => {
     const t = (status: string, board = "pipeline", section = "Analysis") => classifyTask(board, task(section, { [CF.inspectionType]: "Blade External", [CF.subtaskStatus]: status }));
     expect(t("In Progress")).toEqual({ tracker: "ext", stage: "zv_analysis" });

@@ -79,7 +79,8 @@ export function exploreRows(all: ExplorerRow[], f: ExplorerFilters, today: strin
     raised: countBy(all.filter((r) => isRaised(r) && matches(r, { ...f, raised: "include" }, today)), "status"),
     lateInWork: rows.filter((r) => late(r, today) && inWork(r)).length,
     onHold: rows.filter((r) => /on hold/i.test(r.status ?? "")).length,
-    inQi: rows.filter((r) => r.board === "qi").length,
+    /** Open on the Quality Issues board, with every filter but Board. */
+    inQi: all.filter((r) => r.board === "qi" && matches(r, f, today, "board")).length,
     by: {
       section: countBy(rows, "section"),
       client: countBy(rows, "client"),
