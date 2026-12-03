@@ -221,6 +221,18 @@ describe("Asana explorer", async () => {
     expect(x.options.region.map((o) => o.key).sort()).toEqual(["EMEA", "NORAM"]);
   });
 
+  it("every other filter takes several values too", () => {
+    const row = (o: Record<string, unknown>) => ({ board: "pipeline", gid: String(Math.random()), name: "x", section: "Analysis", tracker: "ext", stage: "zv_analysis", inspectionType: "Blade External", client: "GE", region: "NORAM", country: "US", analysisTeam: "Zeitview", site: "S", wtg: "W", status: "In Progress", holdReason: null, qiStatus: null, dueOn: null, createdOn: "2026-11-01", syncedAt: "", ...o });
+    const all = [row({}), row({ section: "FQC", stage: "fqc", analysisTeam: "Accurance", country: "IN" }), row({ section: "Prescreen", stage: "prescreen", inspectionType: "Blade Internal", tracker: "int", country: "BR" }), row({ board: "qi", section: "Ops - Action Needed", holdReason: "Reshoot" })] as never[];
+    const today = "2026-12-03";
+    expect(exploreRows(all, { section: ["Analysis", "FQC"] }, today).total).toBe(2);
+    expect(exploreRows(all, { board: ["pipeline", "qi"] }, today).total).toBe(4);
+    expect(exploreRows(all, { tracker: ["ext", "int"], stage: ["fqc", "prescreen"] }, today).total).toBe(2);
+    expect(exploreRows(all, { type: ["Blade Internal"] }, today).total).toBe(1);
+    expect(exploreRows(all, { country: ["IN", "BR"] }, today).total).toBe(2);
+    expect(exploreRows(all, { team: ["Zeitview"], hold: ["Reshoot", "(not set)"] }, today).total).toBe(3);
+  });
+
   it("the Dashboard stage counts leave out tasks not in active work in Prescreen / Analysis / FQC only", () => {
     const t = (status: string, board = "pipeline", section = "Analysis") => classifyTask(board, task(section, { [CF.inspectionType]: "Blade External", [CF.subtaskStatus]: status }));
     expect(t("In Progress")).toEqual({ tracker: "ext", stage: "zv_analysis" });

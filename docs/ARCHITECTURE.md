@@ -557,9 +557,9 @@ tracker/stage they count in (same `classifyTask` rules as the counts), inspectio
 region, country, analysis team, site, WTG, subtask status, hold reason, QI status, customer expected
 delivery date. Filters (all combinable, dropdowns narrowed by the other filters, applied on change):
 board, section, tracker, stage, inspection type, client, region, country, analysis team, status, hold
-reason, text search, past delivery date. **Status, Client and Region take several values** (a dropdown of
-checkboxes, applied when the list closes; URL `client=A&client=B`; Status is grouped into active work and
-not in active work).
+reason, text search, past delivery date. **Every filter takes several values** (a dropdown of checkboxes,
+applied when the list closes; URL `client=A&client=B`; Status is grouped into active work and not in
+active work). *Not in active work* stays a single choice (not counted / counted too / only these).
 Statuses picked by hand are shown even when they are not in active work, so picking *Quality Issue*
 lists those tasks without changing the *Not in active work* switch. KPIs, click-to-filter breakdowns, and a sortable task table
 with CSV export and links to Asana. Each task also links to its WTG in Zeitview Insights (*Open WTG*,

@@ -26,8 +26,6 @@ const LABEL: Record<FilterKey, string> = {
   status: "Status",
   hold: "Hold reason",
 };
-/** Filters that take several values (a dropdown of checkboxes). */
-const MULTI = new Set<FilterKey>(["status", "client", "region"]);
 const BOARD_LABEL = Object.fromEntries(BOARDS.map((b) => [b.id, b.label]));
 const BOARD_PROJECT = Object.fromEntries(BOARDS.map((b) => [b.id, b.project]));
 const trackerLabel = (t: string) => TRACKER.get(t)?.label ?? t;
@@ -43,8 +41,8 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
     const v = ([] as (string | undefined)[]).concat(sp[k]).filter((x): x is string => Boolean(x));
     return v.length ? [...new Set(v)] : undefined;
   };
-  // Status, Client and Region take several values; the other filters one.
-  for (const k of Object.keys(FILTER_FIELDS) as FilterKey[]) f[k] = MULTI.has(k) ? many(k) : many(k)?.slice(0, 1);
+  // Every filter takes several values (a dropdown of checkboxes).
+  for (const k of Object.keys(FILTER_FIELDS) as FilterKey[]) f[k] = many(k);
   const today = todayIST();
   const x = await explore(f, today);
 
@@ -109,27 +107,14 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
                   <div key={k} className="min-w-0">
                     <label htmlFor={`f-${k}`} className="mb-0.5 block text-[11.5px] font-medium text-ink-2">
                       {LABEL[k]}
-                      {MULTI.has(k) && <span className="font-normal text-muted"> · pick several</span>}
                     </label>
-                    {MULTI.has(k) ? (
-                      <MultiSelect
-                        key={`${k}=${(f[k] ?? []).join("|")}`}
-                        id={`f-${k}`}
-                        name={k}
-                        options={k === "status" ? statusOptions : [...x.options[k], ...(f[k] ?? []).filter((v) => !x.options[k].some((o) => o.key === v)).map((key) => ({ key, n: 0 }))].map((o) => ({ value: o.key, label: `${show(k, o.key)} (${o.n.toLocaleString("en-IN")})` }))}
-                        selected={f[k] ?? []}
-                      />
-                    ) : (
-                    <select key={`${k}=${f[k]?.[0] ?? ""}`} id={`f-${k}`} name={k} defaultValue={f[k]?.[0] ?? ""} className="h-9 w-full rounded-lg border border-line-strong bg-surface px-2 text-[13px] text-ink">
-                      <option value="">All</option>
-                      {x.options[k].map((o) => (
-                        <option key={o.key} value={o.key}>
-                          {show(k, o.key)} ({o.n})
-                        </option>
-                      ))}
-                      {f[k]?.[0] && !x.options[k].some((o) => o.key === f[k]![0]) && <option value={f[k]![0]}>{show(k, f[k]![0])} (0)</option>}
-                    </select>
-                    )}
+                    <MultiSelect
+                      key={`${k}=${(f[k] ?? []).join("|")}`}
+                      id={`f-${k}`}
+                      name={k}
+                      options={k === "status" ? statusOptions : [...x.options[k], ...(f[k] ?? []).filter((v) => !x.options[k].some((o) => o.key === v)).map((key) => ({ key, n: 0 }))].map((o) => ({ value: o.key, label: `${show(k, o.key)} (${o.n.toLocaleString("en-IN")})` }))}
+                      selected={f[k] ?? []}
+                    />
                   </div>
                 ))}
                 <div className="min-w-0">
