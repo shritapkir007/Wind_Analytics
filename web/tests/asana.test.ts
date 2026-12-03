@@ -207,6 +207,20 @@ describe("Asana explorer", async () => {
     expect(exploreRows(all, { raised: "only" }, today).options.status.map((o) => o.key).sort()).toEqual(["On Hold", "Quality Issue"]);
   });
 
+  it("Client and Region take several values, combined with the other filters", () => {
+    const row = (client: string | null, region: string) => ({ board: "pipeline", gid: String(Math.random()), name: "x", section: "Analysis", tracker: "ext", stage: "zv_analysis", inspectionType: "Blade External", client, region, country: "US", analysisTeam: "Zeitview", site: "S", wtg: "W", status: "In Progress", holdReason: null, qiStatus: null, dueOn: null, createdOn: "2026-11-01", syncedAt: "" });
+    const all = [row("GE", "NORAM"), row("GE", "EMEA"), row("Vestas", "EMEA"), row("Nordex", "LATAM"), row(null, "APAC")] as never[];
+    const today = "2026-12-03";
+    expect(exploreRows(all, { client: ["GE", "Vestas"] }, today).total).toBe(3);
+    expect(exploreRows(all, { region: ["EMEA", "LATAM"] }, today).total).toBe(3);
+    expect(exploreRows(all, { client: ["GE", "Nordex"], region: ["EMEA", "LATAM"] }, today).total).toBe(2);
+    expect(exploreRows(all, { client: ["(not set)"] }, today).total).toBe(1);
+    // each list is narrowed by the other filters, not by its own picks
+    const x = exploreRows(all, { client: ["GE"], region: ["EMEA"] }, today);
+    expect(x.options.client.map((o) => o.key).sort()).toEqual(["GE", "Vestas"]);
+    expect(x.options.region.map((o) => o.key).sort()).toEqual(["EMEA", "NORAM"]);
+  });
+
   it("the Dashboard stage counts leave out tasks not in active work in Prescreen / Analysis / FQC only", () => {
     const t = (status: string, board = "pipeline", section = "Analysis") => classifyTask(board, task(section, { [CF.inspectionType]: "Blade External", [CF.subtaskStatus]: status }));
     expect(t("In Progress")).toEqual({ tracker: "ext", stage: "zv_analysis" });
