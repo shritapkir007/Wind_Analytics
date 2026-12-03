@@ -26,6 +26,8 @@ const LABEL: Record<FilterKey, string> = {
   status: "Status",
   hold: "Hold reason",
 };
+const DEFAULT_BOARD = "pipeline";
+const ALL_BOARDS = "all";
 const BOARD_LABEL = Object.fromEntries(BOARDS.map((b) => [b.id, b.label]));
 const BOARD_PROJECT = Object.fromEntries(BOARDS.map((b) => [b.id, b.project]));
 const trackerLabel = (t: string) => TRACKER.get(t)?.label ?? t;
@@ -43,12 +45,20 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
   };
   // Every filter takes several values (a dropdown of checkboxes).
   for (const k of Object.keys(FILTER_FIELDS) as FilterKey[]) f[k] = many(k);
+  // Board: the Wind Analysis Pipeline unless another board, a tracker (whose tasks may live on
+  // another board) or every board (board=all) is asked for.
+  const boardAll = f.board?.includes(ALL_BOARDS) ?? false;
+  if (boardAll) f.board = undefined;
+  const boardDefault = !boardAll && !f.board && !f.tracker;
+  if (boardDefault) f.board = [DEFAULT_BOARD];
   const today = todayIST();
   const x = await explore(f, today);
 
   const href = (over: Partial<Record<string, string | string[] | undefined>>) => {
     const p = new URLSearchParams();
-    for (const [k, v] of Object.entries({ ...Object.fromEntries((Object.keys(FILTER_FIELDS) as FilterKey[]).map((k) => [k, f[k]])), overdue: f.overdue ? "1" : undefined, inwork: f.inWork ? "1" : undefined, raised: f.raised === "exclude" ? undefined : f.raised, q: f.q, ...over }))
+    // the default board stays out of the URL; no board at all is written as board=all
+    const board = "board" in over ? ([] as (string | undefined)[]).concat(over.board).filter(Boolean).length ? over.board : ALL_BOARDS : boardDefault ? undefined : boardAll ? ALL_BOARDS : f.board;
+    for (const [k, v] of Object.entries({ ...Object.fromEntries((Object.keys(FILTER_FIELDS) as FilterKey[]).map((k) => [k, f[k]])), overdue: f.overdue ? "1" : undefined, inwork: f.inWork ? "1" : undefined, raised: f.raised === "exclude" ? undefined : f.raised, q: f.q, ...over, board }))
       for (const one of ([] as (string | undefined)[]).concat(v)) if (one) p.append(k, one);
     const s = p.toString();
     return `/asana${s ? `?${s}` : ""}`;
@@ -114,6 +124,8 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
                       name={k}
                       options={k === "status" ? statusOptions : [...x.options[k], ...(f[k] ?? []).filter((v) => !x.options[k].some((o) => o.key === v)).map((key) => ({ key, n: 0 }))].map((o) => ({ value: o.key, label: `${show(k, o.key)} (${o.n.toLocaleString("en-IN")})` }))}
                       selected={f[k] ?? []}
+                      allLabel={k === "board" ? "All boards" : "All"}
+                      emptyValue={k === "board" ? ALL_BOARDS : undefined}
                     />
                   </div>
                 ))}
@@ -137,7 +149,7 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
                 </label>
                 <div className="flex items-end gap-2">
                   <button className="h-9 rounded-lg bg-accent px-3 text-[13px] font-medium text-accent-ink">Apply</button>
-                  <Link href="/asana" className="flex h-9 items-center rounded-lg border border-line-strong px-3 text-[13px] text-ink hover:bg-surface-2">Clear all</Link>
+                  <Link href="/asana" title="Back to the default view: open tasks of the Wind Analysis Pipeline" className="flex h-9 items-center rounded-lg border border-line-strong px-3 text-[13px] text-ink hover:bg-surface-2">Clear all</Link>
                 </div>
                 <div className="flex items-end sm:col-span-2">
                   <Link
@@ -157,7 +169,8 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
                     f[k]!.map((v) => (
                       <li key={`${k}=${v}`}>
                         <Link href={href({ [k]: f[k]!.filter((x) => x !== v) })} className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] text-accent hover:opacity-80">
-                          {LABEL[k]}: {k === "status" ? statusLabel(v) : show(k, v)} <X size={12} aria-label="remove" />
+                          {LABEL[k]}: {k === "status" ? statusLabel(v) : show(k, v)}
+                          {k === "board" && boardDefault && " (default)"} <X size={12} aria-label="remove" />
                         </Link>
                       </li>
                     )),
