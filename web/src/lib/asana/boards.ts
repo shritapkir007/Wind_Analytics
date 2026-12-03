@@ -26,7 +26,12 @@ export const CF = {
   holdReason: "1210069440029528",
   qiStatus: "1210069361284507",
   dueDate: "1205877280553813", // Customer Expected Delivery Date
+  coreInsightsLink: "1220395947317539", // the WTG's inspection in Zeitview Insights (newer tasks)
+  insightsLink: "1204080084928951", // the mission's share link (every task)
 } as const;
+
+/** Only plain https links from Asana are used as links. */
+const httpsUrl = (v: string | null | undefined) => (v && /^https:\/\/[^\s]+$/i.test(v.trim()) ? v.trim() : null);
 
 export interface BoardSpec {
   id: string;
@@ -254,6 +259,8 @@ export interface ExplorerTask {
   qiStatus: string | null;
   dueOn: string | null;
   createdOn: string | null;
+  /** The WTG in Zeitview Insights: Core Insights Link when set, else the Insights (mission) link. */
+  insightsUrl: string | null;
 }
 
 /** Boards shown in the explorer (Skyspecs' 3,000+ upload tasks have no client/region fields). */
@@ -282,6 +289,7 @@ export function toExplorerTask(board: string, t: OpenTask): ExplorerTask | null 
     holdReason: f(CF.holdReason),
     qiStatus: f(CF.qiStatus),
     dueOn: date(f(CF.dueDate)),
+    insightsUrl: httpsUrl(t.fields[CF.coreInsightsLink]) ?? httpsUrl(t.fields[CF.insightsLink]),
     createdOn: t.createdAt ? istDate(t.createdAt) : null,
   };
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "asana_tasks" ADD COLUMN "insights_url" text;

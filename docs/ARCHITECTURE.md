@@ -558,4 +558,6 @@ region, country, analysis team, site, WTG, subtask status, hold reason, QI statu
 delivery date. Filters (all combinable, dropdowns narrowed by the other filters, applied on change):
 board, section, tracker, stage, inspection type, client, region, country, analysis team, status, hold
 reason, text search, past delivery date. KPIs, click-to-filter breakdowns, and a sortable task table
-with CSV export and links to Asana. Skyspecs (3,000+ upload tasks without these fields) stays as counts.
+with CSV export and links to Asana. Each task also links to its WTG in Zeitview Insights (*Open WTG*,
+new tab): the *Core Insights Link* field (the inspection, newer tasks), else the *Insights link* field
+(the mission's share link). Only plain `https://` values are used as links. Skyspecs (3,000+ upload tasks without these fields) stays as counts.

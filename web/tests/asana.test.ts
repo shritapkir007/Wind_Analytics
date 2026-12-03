@@ -154,6 +154,16 @@ describe("Asana explorer", async () => {
     expect(toExplorerTask("pipeline", task("Pending Upload", {}))).toMatchObject({ tracker: null, stage: null });
   });
 
+  it("links the WTG in Insights: Core Insights Link first, else the Insights link; only https links", () => {
+    const core = "https://insights.zeitview.com/inspection/123";
+    const share = "https://insights.zeitview.com/share/abc";
+    expect(toExplorerTask("pipeline", task("FQC", { [CF.coreInsightsLink]: core, [CF.insightsLink]: share }))!.insightsUrl).toBe(core);
+    expect(toExplorerTask("pipeline", task("FQC", { [CF.insightsLink]: ` ${share} ` }))!.insightsUrl).toBe(share);
+    expect(toExplorerTask("pipeline", task("FQC", { [CF.insightsLink]: "javascript:alert(1)" }))!.insightsUrl).toBeNull();
+    expect(toExplorerTask("pipeline", task("FQC", { [CF.insightsLink]: "see mission 12" }))!.insightsUrl).toBeNull();
+    expect(toExplorerTask("pipeline", task("FQC", {}))!.insightsUrl).toBeNull();
+  });
+
   it("filters by any field, narrows each dropdown by the other filters, flags overdue", () => {
     const row = (o: Record<string, unknown>) => ({ board: "pipeline", gid: String(Math.random()), name: "x", section: "Analysis", tracker: "ext", stage: "zv_analysis", inspectionType: "Blade External", client: "GE", region: "NORAM", country: "US", analysisTeam: "Zeitview", site: "S", wtg: "W", status: "Not Started", holdReason: null, qiStatus: null, dueOn: "2026-12-15", createdOn: "2026-12-01", syncedAt: "", ...o });
     const all = [row({}), row({ client: "Vestas", region: "LATAM", dueOn: "2026-11-30" }), row({ section: "FQC", region: "LATAM", client: null }), row({ status: "On Hold", holdReason: "Reupload" })] as never[];
