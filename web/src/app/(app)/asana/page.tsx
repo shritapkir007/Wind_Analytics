@@ -62,17 +62,19 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
     .sort((a, b) => Number(!isCounted(a.key)) - Number(!isCounted(b.key)))
     .map((o) => ({ value: o.key, label: `${statusLabel(o.key)} (${o.n.toLocaleString("en-IN")})`, group: isCounted(o.key) ? "Active work (counted)" : "Not in active work" }));
 
+  // Shows every value; past about 10 rows the list scrolls inside the card.
   const Breakdown = ({ title, k, items, max = 10 }: { title: string; k: FilterKey; items: Count[]; max?: number }) => {
     const peak = Math.max(1, ...items.map((i) => i.n));
+    const scrolls = items.length > max;
     return (
       <Card>
-        <CardHeader title={title} subtitle="Click a row to filter" />
+        <CardHeader title={title} subtitle={scrolls ? `Click a row to filter · ${items.length} values, scroll the list` : "Click a row to filter"} />
         <CardBody>
           {items.length === 0 ? (
             <p className="text-[13px] text-muted">—</p>
           ) : (
-            <ul className="flex flex-col gap-1.5">
-              {items.slice(0, max).map((i) => (
+            <ul className={`flex flex-col gap-1.5 ${scrolls ? "max-h-[22rem] overflow-y-auto overscroll-contain pr-1.5 [scrollbar-width:thin]" : ""}`} tabIndex={scrolls ? 0 : undefined} aria-label={scrolls ? `${title}, ${items.length} values, scrollable` : undefined}>
+              {items.map((i) => (
                 <li key={i.key}>
                   <Link href={href({ [k]: i.key })} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 rounded-md px-1 py-0.5 hover:bg-surface-2" title={`Filter ${LABEL[k]} = ${show(k, i.key)}`}>
                     <span className="truncate text-[12.5px] text-ink group-hover:text-accent">{show(k, i.key)}</span>
@@ -83,7 +85,6 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
                   </Link>
                 </li>
               ))}
-              {items.length > max && <li className="px-1 text-[11.5px] text-muted">+{items.length - max} more — use the filter above</li>}
             </ul>
           )}
         </CardBody>
