@@ -92,7 +92,7 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
                 {(Object.keys(FILTER_FIELDS) as FilterKey[]).map((k) => (
                   <div key={k} className="min-w-0">
                     <label htmlFor={`f-${k}`} className="mb-0.5 block text-[11.5px] font-medium text-ink-2">{LABEL[k]}</label>
-                    <select id={`f-${k}`} name={k} defaultValue={f[k] ?? ""} className="h-9 w-full rounded-lg border border-line-strong bg-surface px-2 text-[13px] text-ink">
+                    <select key={`${k}=${f[k] ?? ""}`} id={`f-${k}`} name={k} defaultValue={f[k] ?? ""} className="h-9 w-full rounded-lg border border-line-strong bg-surface px-2 text-[13px] text-ink">
                       <option value="">All</option>
                       {x.options[k].map((o) => (
                         <option key={o.key} value={o.key}>
@@ -105,10 +105,10 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
                 ))}
                 <div className="min-w-0 sm:col-span-2">
                   <label htmlFor="f-q" className="mb-0.5 block text-[11.5px] font-medium text-ink-2">Search site, WTG, client, task</label>
-                  <input id="f-q" name="q" type="search" defaultValue={f.q ?? ""} placeholder="e.g. Amadeus or B04" className="h-9 w-full rounded-lg border border-line-strong bg-surface px-2 text-[13px] text-ink" />
+                  <input key={`q=${f.q ?? ""}`} id="f-q" name="q" type="search" defaultValue={f.q ?? ""} placeholder="e.g. Amadeus or B04" className="h-9 w-full rounded-lg border border-line-strong bg-surface px-2 text-[13px] text-ink" />
                 </div>
                 <label className="flex items-end gap-2 pb-2 text-[13px] text-ink">
-                  <input type="checkbox" name="overdue" value="1" defaultChecked={f.overdue} className="h-4 w-4 accent-[var(--accent)]" /> Past customer delivery date
+                  <input key={`overdue=${f.overdue}`} type="checkbox" name="overdue" value="1" defaultChecked={f.overdue} className="h-4 w-4 accent-[var(--accent)]" /> Past customer delivery date
                 </label>
                 <div className="flex items-end gap-2">
                   <button className="h-9 rounded-lg bg-accent px-3 text-[13px] font-medium text-accent-ink">Apply</button>
