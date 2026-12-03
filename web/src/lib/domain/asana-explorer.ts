@@ -22,7 +22,8 @@ export const FILTER_FIELDS = {
 export type FilterKey = keyof typeof FILTER_FIELDS;
 /** Tasks not in active work (Subtask Status not Priority / In Progress / Not Started): left out by default. */
 export type RaisedMode = "exclude" | "include" | "only";
-export type ExplorerFilters = Partial<Record<FilterKey, string>> & { overdue?: boolean; inWork?: boolean; q?: string; raised?: RaisedMode };
+/** Each filter takes one or more values (a task matches any of them). */
+export type ExplorerFilters = Partial<Record<FilterKey, string[]>> & { overdue?: boolean; inWork?: boolean; q?: string; raised?: RaisedMode };
 
 /** In Prescreen / Analysis / FQC of the pipeline, with a Subtask Status other than Priority / In Progress / Not Started. */
 export const isRaised = (r: { board: string; section: string; status: string | null }) => isNotActive(r.board, r.section, r.status);
@@ -39,12 +40,13 @@ function matches(r: ExplorerRow, f: ExplorerFilters, today: string, skip?: Filte
   for (const k of Object.keys(FILTER_FIELDS) as FilterKey[]) {
     if (k === skip) continue;
     const want = f[k];
-    if (want && val(r, k) !== want) return false;
+    if (want?.length && !want.includes(val(r, k))) return false;
   }
   if (f.overdue && !late(r, today)) return false;
   if (f.inWork && !inWork(r)) return false;
   const mode = f.raised ?? "exclude";
-  if (mode === "exclude" && isRaised(r)) return false;
+  // Statuses picked by hand are shown as picked, even ones not in active work.
+  if (mode === "exclude" && isRaised(r) && !f.status?.length) return false;
   if (mode === "only" && !isRaised(r)) return false;
   if (f.q) {
     const q = f.q.toLowerCase();
@@ -66,7 +68,9 @@ const countBy = (rows: ExplorerRow[], k: FilterKey): Count[] => {
 /** Pure: apply the filters, with facet options computed from the other active filters. */
 export function exploreRows(all: ExplorerRow[], f: ExplorerFilters, today: string) {
   const rows = all.filter((r) => matches(r, f, today));
-  const options = Object.fromEntries((Object.keys(FILTER_FIELDS) as FilterKey[]).map((k) => [k, countBy(all.filter((r) => matches(r, f, today, k)), k)])) as Record<FilterKey, Count[]>;
+  // The Status list offers every status, including those not in active work (picking one shows them).
+  const optionFilters = (k: FilterKey): ExplorerFilters => (k === "status" && (f.raised ?? "exclude") === "exclude" ? { ...f, raised: "include" } : f);
+  const options = Object.fromEntries((Object.keys(FILTER_FIELDS) as FilterKey[]).map((k) => [k, countBy(all.filter((r) => matches(r, optionFilters(k), today, k)), k)])) as Record<FilterKey, Count[]>;
   return {
     rows,
     total: rows.length,
