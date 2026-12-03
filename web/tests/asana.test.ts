@@ -168,4 +168,15 @@ describe("Asana explorer", async () => {
     expect(exploreRows(all, { q: "vest" }, "2026-12-02").total).toBe(1);
     expect(exploreRows(all, {}, "2026-12-02").onHold).toBe(1);
   });
+
+  it("late in Prescreen / Analysis / FQC leaves out tasks waiting on uploads or the customer", () => {
+    const row = (section: string, dueOn: string | null) => ({ board: "pipeline", gid: String(Math.random()), name: "x", section, tracker: null, stage: null, inspectionType: "Blade External", client: "GE", region: "NORAM", country: "US", analysisTeam: "Zeitview", site: "S", wtg: "W", status: null, holdReason: null, qiStatus: null, dueOn, createdOn: "2026-12-01", syncedAt: "" });
+    const all = [row("Prescreen", "2026-11-01"), row("Analysis", "2026-11-20"), row("FQC", "2026-12-01"), row("FQC", "2026-12-09"), row("Pending Upload", "2026-11-01"), row("Awaiting Recapture/Reupload", "2026-11-01"), row("Analysis", null)] as never[];
+    const today = "2026-12-03";
+    expect(exploreRows(all, {}, today)).toMatchObject({ total: 7, overdue: 5, lateInWork: 3 });
+    const late = exploreRows(all, { overdue: true, inWork: true }, today);
+    expect(late.total).toBe(3);
+    expect(late.rows.map((r) => (r as { section: string }).section).sort()).toEqual(["Analysis", "FQC", "Prescreen"]);
+    expect(exploreRows(all, { inWork: true }, today).total).toBe(5); // includes not-yet-late and undated work
+  });
 });
