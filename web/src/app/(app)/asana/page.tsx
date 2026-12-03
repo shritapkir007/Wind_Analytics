@@ -29,19 +29,20 @@ const BOARD_LABEL = Object.fromEntries(BOARDS.map((b) => [b.id, b.label]));
 const BOARD_PROJECT = Object.fromEntries(BOARDS.map((b) => [b.id, b.project]));
 const trackerLabel = (t: string) => TRACKER.get(t)?.label ?? t;
 const stageLabel = (t: string | null, s: string | null) => (!t || !s ? "—" : s.startsWith("_") ? "Not counted" : `${trackerLabel(t)} · ${TRACKER.get(t)?.stages.find((x) => x.id === s)?.label ?? s}`);
-const show = (k: FilterKey, v: string) => (k === "board" ? (BOARD_LABEL[v] ?? v) : k === "tracker" ? trackerLabel(v) : k === "stage" ? v.replace(/_/g, " ") : v);
+const show = (k: FilterKey, v: string) => (k === "board" ? (BOARD_LABEL[v] ?? v) : k === "tracker" ? trackerLabel(v) : k === "stage" ? (v === "_raised" ? "not in active work" : v.replace(/_/g, " ")) : v);
 
 export default async function AsanaExplorer({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const one = (k: string) => (typeof sp[k] === "string" && sp[k] ? (sp[k] as string) : undefined);
-  const f: ExplorerFilters = { overdue: one("overdue") === "1", inWork: one("inwork") === "1", q: one("q") };
+  const raisedParam = one("raised");
+  const f: ExplorerFilters = { overdue: one("overdue") === "1", inWork: one("inwork") === "1", q: one("q"), raised: raisedParam === "include" || raisedParam === "only" ? raisedParam : "exclude" };
   for (const k of Object.keys(FILTER_FIELDS) as FilterKey[]) f[k] = one(k);
   const today = todayIST();
   const x = await explore(f, today);
 
   const href = (over: Partial<Record<string, string | undefined>>) => {
     const p = new URLSearchParams();
-    for (const [k, v] of Object.entries({ ...Object.fromEntries((Object.keys(FILTER_FIELDS) as FilterKey[]).map((k) => [k, f[k]])), overdue: f.overdue ? "1" : undefined, inwork: f.inWork ? "1" : undefined, q: f.q, ...over })) if (v) p.set(k, v);
+    for (const [k, v] of Object.entries({ ...Object.fromEntries((Object.keys(FILTER_FIELDS) as FilterKey[]).map((k) => [k, f[k]])), overdue: f.overdue ? "1" : undefined, inwork: f.inWork ? "1" : undefined, raised: f.raised === "exclude" ? undefined : f.raised, q: f.q, ...over })) if (v) p.set(k, v);
     const s = p.toString();
     return `/asana${s ? `?${s}` : ""}`;
   };
@@ -103,6 +104,14 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
                     </select>
                   </div>
                 ))}
+                <div className="min-w-0">
+                  <label htmlFor="f-raised" className="mb-0.5 block text-[11.5px] font-medium text-ink-2" title="Subtask Status other than Priority, In Progress or Not Started (On Hold, Quality Issue, QI Resolved, Review Completed, Complete)">Not in active work</label>
+                  <select key={`raised=${f.raised}`} id="f-raised" name="raised" defaultValue={f.raised === "exclude" ? "" : f.raised} className="h-9 w-full rounded-lg border border-line-strong bg-surface px-2 text-[13px] text-ink">
+                    <option value="">Not counted</option>
+                    <option value="include">Counted too</option>
+                    <option value="only">Only these</option>
+                  </select>
+                </div>
                 <div className="min-w-0 sm:col-span-2">
                   <label htmlFor="f-q" className="mb-0.5 block text-[11.5px] font-medium text-ink-2">Search site, WTG, client, task</label>
                   <input key={`q=${f.q ?? ""}`} id="f-q" name="q" type="search" defaultValue={f.q ?? ""} placeholder="e.g. Amadeus or B04" className="h-9 w-full rounded-lg border border-line-strong bg-surface px-2 text-[13px] text-ink" />
@@ -129,7 +138,7 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
                   </Link>
                 </div>
               </AutoSubmitForm>
-              {(active.length > 0 || f.overdue || f.inWork || f.q) && (
+              {(active.length > 0 || f.overdue || f.inWork || f.raised !== "exclude" || f.q) && (
                 <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Active filters">
                   {active.map((k) => (
                     <li key={k}>
@@ -148,6 +157,11 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
                       <Link href={href({ inwork: undefined })} className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] text-accent">Prescreen · Analysis · FQC only <X size={12} aria-label="remove" /></Link>
                     </li>
                   )}
+                  {f.raised !== "exclude" && (
+                    <li>
+                      <Link href={href({ raised: undefined })} className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] text-accent">{f.raised === "only" ? "Only tasks not in active work" : "Tasks not in active work counted"} <X size={12} aria-label="remove" /></Link>
+                    </li>
+                  )}
                   {f.q && (
                     <li>
                       <Link href={href({ q: undefined })} className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] text-accent">“{f.q}” <X size={12} aria-label="remove" /></Link>
@@ -161,8 +175,14 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
           <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
             <KpiCard label="Open tasks" value={x.total.toLocaleString("en-IN")} sub="matching the filters" />
             <KpiCard label="Past delivery date" value={x.overdue.toLocaleString("en-IN")} tone={x.overdue ? "warning" : "default"} sub="Customer Expected Delivery Date before today" href={href({ overdue: "1" })} />
-            <KpiCard label="On hold" value={x.onHold.toLocaleString("en-IN")} sub="Subtask Status = On Hold" href={href({ status: "On Hold" })} />
-            <KpiCard label="Quality issues" value={x.inQi.toLocaleString("en-IN")} sub="on the QI board or status Quality Issue" href={href({ board: "qi" })} />
+            <KpiCard
+              label="Not in active work"
+              value={x.raised.reduce((a, c) => a + c.n, 0).toLocaleString("en-IN")}
+              sub={x.raised.length ? x.raised.map((c) => `${c.key === "Quality Issue RESOLVED" ? "QI Resolved" : c.key} ${c.n.toLocaleString("en-IN")}`).join(" · ") : "none"}
+              href={href({ raised: "only", status: undefined })}
+              formula={f.raised === "exclude" ? "Pipeline and holding-queue tasks whose Subtask Status is not Priority, In Progress or Not Started (On Hold, Quality Issue, QI Resolved, Review Completed, Complete). They are with Ops / Engineering or not being worked, so they are not counted in any section here or on the Dashboard. Click to see them." : "Pipeline and holding-queue tasks whose Subtask Status is not Priority, In Progress or Not Started."}
+            />
+            <KpiCard label="Quality issues" value={x.inQi.toLocaleString("en-IN")} sub="open on the Quality Issues board" href={href({ board: "qi" })} />
           </div>
 
           <div className="mb-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">

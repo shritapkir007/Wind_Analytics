@@ -25,6 +25,8 @@ export interface TrackerView {
   series: { date: string; total: number }[];
   updatedBy: string | null;
   updatedAt: string | null;
+  /** Asana only: open tasks left out because they are not in active work (status not Priority / In Progress / Not Started). */
+  raised?: number;
 }
 
 type Row = typeof schema.pipelineCounts.$inferSelect;
@@ -77,7 +79,18 @@ export async function pipelineView(today: string, days = 60, source?: PipelineSo
   const firstAsana = new Map<string, string>();
   for (const r of asana) if (!firstAsana.has(r.tracker) || r.date < firstAsana.get(r.tracker)!) firstAsana.set(r.tracker, r.date);
   const history = sheet.filter((r) => !firstAsana.has(r.tracker) || r.date < firstAsana.get(r.tracker)!);
-  return buildPipeline([...history, ...asana], today);
+  return withRaised(buildPipeline([...history, ...asana], today), today);
+}
+
+/** Adds how many open tasks each Asana card left out as not in active work (latest count). */
+async function withRaised(views: TrackerView[], today: string): Promise<TrackerView[]> {
+  const db = await getDb();
+  const rows = (await db.select().from(schema.asanaCounts).where(gte(schema.asanaCounts.date, addDays(today, -30)))).filter((r) => r.stage === "_raised" && r.date <= today);
+  return views.map((v) => {
+    if (!v.asOf) return v;
+    const r = rows.find((x) => x.tracker === v.tracker.id && x.date === v.asOf);
+    return { ...v, raised: r?.count ?? 0 };
+  });
 }
 
 /** Quality & audit boards (Asana only). */
@@ -125,7 +138,7 @@ export async function compareSources(today: string): Promise<{ trackers: Compare
     const extra = a.rows.filter((r) => r.stage.startsWith("_")).map((r) => r.stage);
     const basis: "morning" | "latest" = a.rows.length > 0 && a.rows.some((r) => r.morningAt) ? "morning" : "latest";
     const val = (r: (typeof a.rows)[number] | undefined) => (basis === "morning" ? (r?.morningCount ?? 0) : (r?.count ?? 0));
-    const rows: CompareRow[] = [...t.stages.map((s) => ({ id: s.id, label: s.label })), ...extra.map((id) => ({ id, label: id === "_unsorted" ? "Not in a counted section" : id }))].map(({ id, label }) => ({
+    const rows: CompareRow[] = [...t.stages.map((s) => ({ id: s.id, label: s.label })), ...extra.map((id) => ({ id, label: id === "_unsorted" ? "Not in a counted section" : id === "_raised" ? "Not in active work (On Hold, Quality Issue, QI Resolved, Review Completed, Complete) — not counted" : id }))].map(({ id, label }) => ({
       stage: id,
       label,
       asana: a.date ? val(a.rows.find((r) => r.stage === id)) : null,

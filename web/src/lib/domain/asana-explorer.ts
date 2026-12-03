@@ -1,5 +1,6 @@
 import "server-only";
 import { getDb, schema } from "../db";
+import { RAISED_BOARDS, isRaisedStatus } from "../asana/boards";
 
 export type ExplorerRow = typeof schema.asanaTasks.$inferSelect;
 
@@ -19,7 +20,12 @@ export const FILTER_FIELDS = {
 } as const satisfies Record<string, keyof ExplorerRow>;
 
 export type FilterKey = keyof typeof FILTER_FIELDS;
-export type ExplorerFilters = Partial<Record<FilterKey, string>> & { overdue?: boolean; inWork?: boolean; q?: string };
+/** Tasks not in active work (Subtask Status not Priority / In Progress / Not Started): left out by default. */
+export type RaisedMode = "exclude" | "include" | "only";
+export type ExplorerFilters = Partial<Record<FilterKey, string>> & { overdue?: boolean; inWork?: boolean; q?: string; raised?: RaisedMode };
+
+/** On the pipeline board or a holding queue, with a Subtask Status other than Priority / In Progress / Not Started. */
+export const isRaised = (r: { board: string; status: string | null }) => RAISED_BOARDS.has(r.board) && isRaisedStatus(r.status);
 
 /** Sections where the team itself is working the task (not waiting on the customer, pilots or uploads). */
 export const IN_WORK_SECTIONS = ["Prescreen", "Analysis", "FQC"];
@@ -37,6 +43,9 @@ function matches(r: ExplorerRow, f: ExplorerFilters, today: string, skip?: Filte
   }
   if (f.overdue && !late(r, today)) return false;
   if (f.inWork && !inWork(r)) return false;
+  const mode = f.raised ?? "exclude";
+  if (mode === "exclude" && isRaised(r)) return false;
+  if (mode === "only" && !isRaised(r)) return false;
   if (f.q) {
     const q = f.q.toLowerCase();
     if (![r.name, r.site, r.wtg, r.client].some((x) => x?.toLowerCase().includes(q))) return false;
@@ -62,9 +71,11 @@ export function exploreRows(all: ExplorerRow[], f: ExplorerFilters, today: strin
     rows,
     total: rows.length,
     overdue: rows.filter((r) => late(r, today)).length,
+    /** Not-in-active-work tasks matching every other filter (whatever the switch says), by status. */
+    raised: countBy(all.filter((r) => isRaised(r) && matches(r, { ...f, raised: "include" }, today)), "status"),
     lateInWork: rows.filter((r) => late(r, today) && inWork(r)).length,
     onHold: rows.filter((r) => /on hold/i.test(r.status ?? "")).length,
-    inQi: rows.filter((r) => /quality issue$/i.test(r.status ?? "") || r.board === "qi").length,
+    inQi: rows.filter((r) => r.board === "qi").length,
     by: {
       section: countBy(rows, "section"),
       client: countBy(rows, "client"),

@@ -93,6 +93,20 @@ const TYPE_TRACKER: Record<string, "ext" | "int" | "zdt"> = { bladeexternal: "ex
 const PIPELINE_SECTIONS = new Set(["prescreen", "analysis", "fqc"]);
 
 /**
+ * Only tasks in active work are counted in a section or stage of the pipeline board and the holding
+ * queues (decision 3 Dec 2026): Subtask Status Priority, In Progress or Not Started (or not set).
+ * Every other status (On Hold, Quality Issue, Quality Issue RESOLVED, Review Completed, Complete)
+ * means the WTG is with Ops / Engineering or otherwise not being worked, so it goes to the
+ * "_raised" diagnostic stage and the cards say how many were left out. The QI board is not
+ * affected (its tasks are the quality issues themselves).
+ */
+export const COUNTED_STATUSES = ["Priority", "In Progress", "Not Started"];
+const COUNTED = new Set(COUNTED_STATUSES.map(norm));
+export const RAISED_BOARDS = new Set(["pipeline", "int_hq", "zdt_hq"]);
+/** True when the status is set and is not one of COUNTED_STATUSES. */
+export const isRaisedStatus = (status: string | null | undefined) => Boolean(status?.trim()) && !COUNTED.has(norm(status!));
+
+/**
  * The tracker stage one open task counts in (the agreed rules), or null when it counts nowhere
  * (e.g. pipeline tasks in Pending Upload). "_…" stages are diagnostics shown in the comparison.
  * A Blade External quality issue also counts in External "Quality Issues" (see countStages).
@@ -103,6 +117,7 @@ export function classifyTask(board: string, task: OpenTask): { tracker: string; 
     if (!PIPELINE_SECTIONS.has(sec)) return null;
     const tracker = TYPE_TRACKER[norm(task.fields[CF.inspectionType] ?? "")];
     if (!tracker) return { tracker: "pipeline", stage: task.fields[CF.inspectionType] ? "_other_inspection_type" : "_no_inspection_type" };
+    if (isRaisedStatus(task.fields[CF.subtaskStatus])) return { tracker, stage: "_raised" };
     if (tracker === "ext") {
       const nordex = /nordex/i.test(task.fields[CF.client] ?? "");
       const team = norm(task.fields[CF.analysisTeam] ?? "");
@@ -121,6 +136,7 @@ export function classifyTask(board: string, task: OpenTask): { tracker: string; 
   }
   const tracker = BOARD_TRACKER[board];
   if (!tracker) return null;
+  if (RAISED_BOARDS.has(board) && isRaisedStatus(task.fields[CF.subtaskStatus])) return { tracker, stage: "_raised" };
   return { tracker, stage: SECTION_STAGE[board]?.[sec] ?? "_unsorted" };
 }
 
