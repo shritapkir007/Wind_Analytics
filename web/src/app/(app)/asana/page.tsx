@@ -180,7 +180,7 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
               value={x.raised.reduce((a, c) => a + c.n, 0).toLocaleString("en-IN")}
               sub={x.raised.length ? x.raised.map((c) => `${c.key === "Quality Issue RESOLVED" ? "QI Resolved" : c.key} ${c.n.toLocaleString("en-IN")}`).join(" · ") : "none"}
               href={href({ raised: "only", status: undefined })}
-              formula={f.raised === "exclude" ? "Pipeline and holding-queue tasks whose Subtask Status is not Priority, In Progress or Not Started (On Hold, Quality Issue, QI Resolved, Review Completed, Complete). They are with Ops / Engineering or not being worked, so they are not counted in any section here or on the Dashboard. Click to see them." : "Pipeline and holding-queue tasks whose Subtask Status is not Priority, In Progress or Not Started."}
+              formula={f.raised === "exclude" ? "Tasks in Prescreen, Analysis or FQC whose Subtask Status is not Priority, In Progress or Not Started (On Hold, Quality Issue, QI Resolved, Review Completed, Complete). They are with Ops / Engineering or not being worked, so they are not counted here or on the Dashboard. Click to see them." : "Tasks in Prescreen, Analysis or FQC whose Subtask Status is not Priority, In Progress or Not Started."}
             />
             <KpiCard label="Quality issues" value={x.inQi.toLocaleString("en-IN")} sub="open on the Quality Issues board" href={href({ board: "qi" })} />
           </div>

@@ -93,16 +93,20 @@ const TYPE_TRACKER: Record<string, "ext" | "int" | "zdt"> = { bladeexternal: "ex
 const PIPELINE_SECTIONS = new Set(["prescreen", "analysis", "fqc"]);
 
 /**
- * Only tasks in active work are counted in a section or stage of the pipeline board and the holding
- * queues (decision 3 Dec 2026): Subtask Status Priority, In Progress or Not Started (or not set).
- * Every other status (On Hold, Quality Issue, Quality Issue RESOLVED, Review Completed, Complete)
- * means the WTG is with Ops / Engineering or otherwise not being worked, so it goes to the
- * "_raised" diagnostic stage and the cards say how many were left out. The QI board is not
- * affected (its tasks are the quality issues themselves).
+ * Only tasks in active work are counted in Prescreen, Analysis and FQC of the pipeline board
+ * (decision 3 Dec 2026): Subtask Status Priority, In Progress or Not Started (or not set). Every
+ * other status (On Hold, Quality Issue, Quality Issue RESOLVED, Review Completed, Complete) means
+ * the WTG is with Ops / Engineering or otherwise not being worked, so it goes to the "_raised"
+ * diagnostic stage and the cards say how many were left out. Not applied to the holding queues
+ * (their Pending Upload tasks are "On Hold · Awaiting Data Delivery" by design) nor the QI board.
  */
 export const COUNTED_STATUSES = ["Priority", "In Progress", "Not Started"];
 const COUNTED = new Set(COUNTED_STATUSES.map(norm));
-export const RAISED_BOARDS = new Set(["pipeline", "int_hq", "zdt_hq"]);
+export const RAISED_BOARDS = new Set(["pipeline"]);
+/** Sections of RAISED_BOARDS the rule applies to. */
+export const RAISED_SECTIONS = new Set(["prescreen", "analysis", "fqc"]);
+/** True when this open task is in a counted section but not in active work. */
+export const isNotActive = (board: string, section: string, status: string | null | undefined) => RAISED_BOARDS.has(board) && RAISED_SECTIONS.has(norm(section)) && isRaisedStatus(status);
 /** True when the status is set and is not one of COUNTED_STATUSES. */
 export const isRaisedStatus = (status: string | null | undefined) => Boolean(status?.trim()) && !COUNTED.has(norm(status!));
 
@@ -136,7 +140,6 @@ export function classifyTask(board: string, task: OpenTask): { tracker: string; 
   }
   const tracker = BOARD_TRACKER[board];
   if (!tracker) return null;
-  if (RAISED_BOARDS.has(board) && isRaisedStatus(task.fields[CF.subtaskStatus])) return { tracker, stage: "_raised" };
   return { tracker, stage: SECTION_STAGE[board]?.[sec] ?? "_unsorted" };
 }
 

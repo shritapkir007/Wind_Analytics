@@ -173,24 +173,25 @@ describe("Asana explorer", async () => {
 
   it("counts only Priority, In Progress and Not Started (or no status) in a section; the rest is shown apart", () => {
     const st = (status: string | null) => ({ board: "pipeline", gid: String(Math.random()), name: "x", section: "Analysis", tracker: "ext", stage: "zv_analysis", inspectionType: "Blade External", client: "GE", region: "NORAM", country: "US", analysisTeam: "Zeitview", site: "S", wtg: "W", status, holdReason: null, qiStatus: null, dueOn: "2026-11-01", createdOn: "2026-11-01", syncedAt: "" });
-    const all = [st("Priority"), st("In Progress"), st("Not Started"), st(null), st("On Hold"), st("Quality Issue"), st("Quality Issue RESOLVED"), st("Review Completed"), st("Complete"), { ...st("Quality Issue"), board: "qi", section: "Ops - Action Needed" }] as never[];
+    const all = [st("Priority"), st("In Progress"), st("Not Started"), st(null), st("On Hold"), st("Quality Issue"), st("Quality Issue RESOLVED"), st("Review Completed"), st("Complete"), { ...st("Quality Issue"), board: "qi", section: "Ops - Action Needed" }, { ...st("On Hold"), section: "Pending Upload" }, { ...st("On Hold"), board: "int_hq", section: "Pending Upload" }] as never[];
     const today = "2026-12-03";
     const x = exploreRows(all, {}, today);
-    expect(x.total).toBe(5); // 4 in active work + the QI-board task (the QI board is never left out)
+    expect(x.total).toBe(7); // 4 in active work + the QI-board task + the two Pending Upload tasks (rule is for Prescreen / Analysis / FQC only)
     expect(x.raised.reduce((a, c) => a + c.n, 0)).toBe(5);
     expect(x.lateInWork).toBe(4);
     expect(exploreRows(all, { raised: "only" }, today).total).toBe(5);
-    expect(exploreRows(all, { raised: "include" }, today).total).toBe(10);
+    expect(exploreRows(all, { raised: "include" }, today).total).toBe(12);
   });
 
-  it("the Dashboard stage counts leave out tasks not in active work, on the pipeline board and the holding queues", () => {
+  it("the Dashboard stage counts leave out tasks not in active work in Prescreen / Analysis / FQC only", () => {
     const t = (status: string, board = "pipeline", section = "Analysis") => classifyTask(board, task(section, { [CF.inspectionType]: "Blade External", [CF.subtaskStatus]: status }));
     expect(t("In Progress")).toEqual({ tracker: "ext", stage: "zv_analysis" });
     expect(t("Priority")).toEqual({ tracker: "ext", stage: "zv_analysis" });
     expect(t("Not Started")).toEqual({ tracker: "ext", stage: "zv_analysis" });
     for (const s of ["On Hold", "Quality Issue", "Quality Issue RESOLVED", "Review Completed", "Complete"]) expect(t(s)).toEqual({ tracker: "ext", stage: "_raised" });
-    expect(t("On Hold", "int_hq", "Pre-Processing")).toEqual({ tracker: "int_dp", stage: "_raised" });
-    expect(t("Not Started", "int_hq", "Pre-Processing")).toEqual({ tracker: "int_dp", stage: "preprocessing" });
+    // holding queues: Pending Upload tasks are "On Hold · Awaiting Data Delivery" by design, still counted
+    expect(t("On Hold", "int_hq", "Pending Upload")).toEqual({ tracker: "int_dp", stage: "pending_upload" });
+    expect(t("On Hold", "zdt_hq", "Pre-Processing")).toEqual({ tracker: "zdt_dp", stage: "preprocessing" });
     expect(t("Quality Issue", "qi", "Ops - Action Needed")).toEqual({ tracker: "ext_qi", stage: "ops_action" });
   });
 
