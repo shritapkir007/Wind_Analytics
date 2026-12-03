@@ -167,7 +167,7 @@ describe("Asana explorer", async () => {
   it("filters by any field, narrows each dropdown by the other filters, flags overdue", () => {
     const row = (o: Record<string, unknown>) => ({ board: "pipeline", gid: String(Math.random()), name: "x", section: "Analysis", tracker: "ext", stage: "zv_analysis", inspectionType: "Blade External", client: "GE", region: "NORAM", country: "US", analysisTeam: "Zeitview", site: "S", wtg: "W", status: "Not Started", holdReason: null, qiStatus: null, dueOn: "2026-12-15", createdOn: "2026-12-01", syncedAt: "", ...o });
     const all = [row({}), row({ client: "Vestas", region: "LATAM", dueOn: "2026-11-30" }), row({ section: "FQC", region: "LATAM", client: null }), row({ status: "On Hold", holdReason: "Reupload" })] as never[];
-    const r = exploreRows(all, { region: "LATAM" }, "2026-12-02");
+    const r = exploreRows(all, { region: ["LATAM"] }, "2026-12-02");
     expect(r.total).toBe(2);
     expect(r.overdue).toBe(1);
     expect(r.by.client).toEqual([{ key: "(not set)", n: 1 }, { key: "Vestas", n: 1 }]);
@@ -191,6 +191,20 @@ describe("Asana explorer", async () => {
     expect(x.lateInWork).toBe(4);
     expect(exploreRows(all, { raised: "only" }, today).total).toBe(5);
     expect(exploreRows(all, { raised: "include" }, today).total).toBe(12);
+  });
+
+  it("Status takes several values; statuses picked by hand show even when not in active work", () => {
+    const st = (status: string | null) => ({ board: "pipeline", gid: String(Math.random()), name: "x", section: "Analysis", tracker: "ext", stage: "zv_analysis", inspectionType: "Blade External", client: "GE", region: "NORAM", country: "US", analysisTeam: "Zeitview", site: "S", wtg: "W", status, holdReason: null, qiStatus: null, dueOn: null, createdOn: "2026-11-01", syncedAt: "" });
+    const all = [st("Priority"), st("In Progress"), st("In Progress"), st("Not Started"), st(null), st("On Hold"), st("Quality Issue"), st("Quality Issue")] as never[];
+    const today = "2026-12-03";
+    expect(exploreRows(all, { status: ["In Progress", "Priority"] }, today).total).toBe(3);
+    expect(exploreRows(all, { status: ["In Progress", "Quality Issue"] }, today).total).toBe(4);
+    expect(exploreRows(all, { status: ["(not set)"] }, today).total).toBe(1);
+    // the Status list offers every status with its count, also those not in active work
+    expect(exploreRows(all, {}, today).options.status).toEqual(expect.arrayContaining([{ key: "In Progress", n: 2 }, { key: "Quality Issue", n: 2 }, { key: "On Hold", n: 1 }]));
+    // other filters still narrow the Status list
+    expect(exploreRows(all, { region: ["EMEA"] }, today).options.status).toEqual([]);
+    expect(exploreRows(all, { raised: "only" }, today).options.status.map((o) => o.key).sort()).toEqual(["On Hold", "Quality Issue"]);
   });
 
   it("the Dashboard stage counts leave out tasks not in active work in Prescreen / Analysis / FQC only", () => {

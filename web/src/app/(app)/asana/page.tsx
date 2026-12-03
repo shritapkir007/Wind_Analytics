@@ -2,13 +2,14 @@ import Link from "next/link";
 import { AlertTriangle, ExternalLink, X } from "lucide-react";
 import { todayIST } from "@/lib/config";
 import { explore, FILTER_FIELDS, NOT_SET, type Count, type ExplorerFilters, type FilterKey } from "@/lib/domain/asana-explorer";
-import { BOARDS } from "@/lib/asana/boards";
+import { BOARDS, COUNTED_STATUSES } from "@/lib/asana/boards";
 import { TRACKER } from "@/lib/pipeline";
 import { fmtDate } from "@/lib/domain/dates";
 import type { SP } from "@/lib/view";
 import { Card, CardBody, CardHeader, Empty, KpiCard, PageHeader } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import { AutoSubmitForm } from "@/components/auto-submit";
+import { MultiSelect } from "@/components/multi-select";
 
 export const dynamic = "force-dynamic";
 
@@ -36,17 +37,28 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
   const one = (k: string) => (typeof sp[k] === "string" && sp[k] ? (sp[k] as string) : undefined);
   const raisedParam = one("raised");
   const f: ExplorerFilters = { overdue: one("overdue") === "1", inWork: one("inwork") === "1", q: one("q"), raised: raisedParam === "include" || raisedParam === "only" ? raisedParam : "exclude" };
-  for (const k of Object.keys(FILTER_FIELDS) as FilterKey[]) f[k] = one(k);
+  const many = (k: string) => {
+    const v = ([] as (string | undefined)[]).concat(sp[k]).filter((x): x is string => Boolean(x));
+    return v.length ? [...new Set(v)] : undefined;
+  };
+  // Status takes several values; the other filters one.
+  for (const k of Object.keys(FILTER_FIELDS) as FilterKey[]) f[k] = k === "status" ? many(k) : many(k)?.slice(0, 1);
   const today = todayIST();
   const x = await explore(f, today);
 
-  const href = (over: Partial<Record<string, string | undefined>>) => {
+  const href = (over: Partial<Record<string, string | string[] | undefined>>) => {
     const p = new URLSearchParams();
-    for (const [k, v] of Object.entries({ ...Object.fromEntries((Object.keys(FILTER_FIELDS) as FilterKey[]).map((k) => [k, f[k]])), overdue: f.overdue ? "1" : undefined, inwork: f.inWork ? "1" : undefined, raised: f.raised === "exclude" ? undefined : f.raised, q: f.q, ...over })) if (v) p.set(k, v);
+    for (const [k, v] of Object.entries({ ...Object.fromEntries((Object.keys(FILTER_FIELDS) as FilterKey[]).map((k) => [k, f[k]])), overdue: f.overdue ? "1" : undefined, inwork: f.inWork ? "1" : undefined, raised: f.raised === "exclude" ? undefined : f.raised, q: f.q, ...over }))
+      for (const one of ([] as (string | undefined)[]).concat(v)) if (one) p.append(k, one);
     const s = p.toString();
     return `/asana${s ? `?${s}` : ""}`;
   };
-  const active = (Object.keys(FILTER_FIELDS) as FilterKey[]).filter((k) => f[k]);
+  const active = (Object.keys(FILTER_FIELDS) as FilterKey[]).filter((k) => f[k]?.length);
+  const statusLabel = (v: string) => (v === "Quality Issue RESOLVED" ? "QI Resolved" : v);
+  const isCounted = (v: string) => v === NOT_SET || (COUNTED_STATUSES as readonly string[]).includes(v);
+  const statusOptions = [...x.options.status, ...(f.status ?? []).filter((v) => !x.options.status.some((o) => o.key === v)).map((key) => ({ key, n: 0 }))]
+    .sort((a, b) => Number(!isCounted(a.key)) - Number(!isCounted(b.key)))
+    .map((o) => ({ value: o.key, label: `${statusLabel(o.key)} (${o.n.toLocaleString("en-IN")})`, group: isCounted(o.key) ? "Active work (counted)" : "Not in active work" }));
 
   const Breakdown = ({ title, k, items, max = 10 }: { title: string; k: FilterKey; items: Count[]; max?: number }) => {
     const peak = Math.max(1, ...items.map((i) => i.n));
@@ -92,16 +104,23 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
               <AutoSubmitForm action="/asana" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
                 {(Object.keys(FILTER_FIELDS) as FilterKey[]).map((k) => (
                   <div key={k} className="min-w-0">
-                    <label htmlFor={`f-${k}`} className="mb-0.5 block text-[11.5px] font-medium text-ink-2">{LABEL[k]}</label>
-                    <select key={`${k}=${f[k] ?? ""}`} id={`f-${k}`} name={k} defaultValue={f[k] ?? ""} className="h-9 w-full rounded-lg border border-line-strong bg-surface px-2 text-[13px] text-ink">
+                    <label htmlFor={`f-${k}`} className="mb-0.5 block text-[11.5px] font-medium text-ink-2">
+                      {LABEL[k]}
+                      {k === "status" && <span className="font-normal text-muted"> · pick several</span>}
+                    </label>
+                    {k === "status" ? (
+                      <MultiSelect key={`status=${(f.status ?? []).join("|")}`} id="f-status" name="status" options={statusOptions} selected={f.status ?? []} />
+                    ) : (
+                    <select key={`${k}=${f[k]?.[0] ?? ""}`} id={`f-${k}`} name={k} defaultValue={f[k]?.[0] ?? ""} className="h-9 w-full rounded-lg border border-line-strong bg-surface px-2 text-[13px] text-ink">
                       <option value="">All</option>
                       {x.options[k].map((o) => (
                         <option key={o.key} value={o.key}>
                           {show(k, o.key)} ({o.n})
                         </option>
                       ))}
-                      {f[k] && !x.options[k].some((o) => o.key === f[k]) && <option value={f[k]}>{show(k, f[k]!)} (0)</option>}
+                      {f[k]?.[0] && !x.options[k].some((o) => o.key === f[k]![0]) && <option value={f[k]![0]}>{show(k, f[k]![0])} (0)</option>}
                     </select>
+                    )}
                   </div>
                 ))}
                 <div className="min-w-0">
@@ -140,13 +159,15 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
               </AutoSubmitForm>
               {(active.length > 0 || f.overdue || f.inWork || f.raised !== "exclude" || f.q) && (
                 <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Active filters">
-                  {active.map((k) => (
-                    <li key={k}>
-                      <Link href={href({ [k]: undefined })} className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] text-accent hover:opacity-80">
-                        {LABEL[k]}: {show(k, f[k]!)} <X size={12} aria-label="remove" />
-                      </Link>
-                    </li>
-                  ))}
+                  {active.flatMap((k) =>
+                    f[k]!.map((v) => (
+                      <li key={`${k}=${v}`}>
+                        <Link href={href({ [k]: f[k]!.filter((x) => x !== v) })} className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] text-accent hover:opacity-80">
+                          {LABEL[k]}: {k === "status" ? statusLabel(v) : show(k, v)} <X size={12} aria-label="remove" />
+                        </Link>
+                      </li>
+                    )),
+                  )}
                   {f.overdue && (
                     <li>
                       <Link href={href({ overdue: undefined })} className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] text-accent">Past delivery date <X size={12} aria-label="remove" /></Link>
