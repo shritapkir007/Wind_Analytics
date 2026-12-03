@@ -1,6 +1,6 @@
 import "server-only";
 import { getDb, schema } from "../db";
-import { RAISED_BOARDS, isRaisedStatus } from "../asana/boards";
+import { isNotActive } from "../asana/boards";
 
 export type ExplorerRow = typeof schema.asanaTasks.$inferSelect;
 
@@ -24,8 +24,8 @@ export type FilterKey = keyof typeof FILTER_FIELDS;
 export type RaisedMode = "exclude" | "include" | "only";
 export type ExplorerFilters = Partial<Record<FilterKey, string>> & { overdue?: boolean; inWork?: boolean; q?: string; raised?: RaisedMode };
 
-/** On the pipeline board or a holding queue, with a Subtask Status other than Priority / In Progress / Not Started. */
-export const isRaised = (r: { board: string; status: string | null }) => RAISED_BOARDS.has(r.board) && isRaisedStatus(r.status);
+/** In Prescreen / Analysis / FQC of the pipeline, with a Subtask Status other than Priority / In Progress / Not Started. */
+export const isRaised = (r: { board: string; section: string; status: string | null }) => isNotActive(r.board, r.section, r.status);
 
 /** Sections where the team itself is working the task (not waiting on the customer, pilots or uploads). */
 export const IN_WORK_SECTIONS = ["Prescreen", "Analysis", "FQC"];
