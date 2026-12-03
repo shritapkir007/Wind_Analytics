@@ -31,9 +31,11 @@ const KEEP_RUNS_WITH_ISSUES = 20;
 
 export async function runSync(opts: {
   mode: "quick" | "full";
-  trigger: "schedule" | "manual" | "startup";
+  trigger: "schedule" | "manual" | "startup" | "auto";
   triggeredBy?: string;
   source?: SheetSource;
+  /** A run row already claimed by syncIfStale (status "running"); used instead of inserting one. */
+  claimedRunId?: number;
 }): Promise<SyncResult> {
   const db = await getDb();
   const started = nowIso();
@@ -41,7 +43,9 @@ export async function runSync(opts: {
   // In-app data entry: the sheets are no longer read. The schedule keeps the generated
   // attendance calendar rolling forward (120 days ahead) and refreshes alerts instead.
   if ((await getDataMode(db)) === "app") {
-    const [run] = await db.insert(schema.syncRuns).values({ mode: opts.mode, trigger: opts.trigger, triggeredBy: opts.triggeredBy ?? null, startedAt: started, status: "running" }).returning({ id: schema.syncRuns.id });
+    const run = opts.claimedRunId
+      ? { id: opts.claimedRunId }
+      : (await db.insert(schema.syncRuns).values({ mode: opts.mode, trigger: opts.trigger, triggeredBy: opts.triggeredBy ?? null, startedAt: started, status: "running" }).returning({ id: schema.syncRuns.id }))[0];
     try {
       const n = await rebuildCalendar({}, db);
       const asana = await asanaStats(db);
@@ -60,20 +64,24 @@ export async function runSync(opts: {
     }
   }
 
-  // Single-flight: skip if another run started in the last 10 minutes and is still running.
-  const tenMinAgo = new Date(Date.now() - 10 * 60_000).toISOString();
-  const running = await db
-    .select({ id: schema.syncRuns.id })
-    .from(schema.syncRuns)
-    .where(and(eq(schema.syncRuns.status, "running"), gt(schema.syncRuns.startedAt, tenMinAgo)))
-    .limit(1);
-  if (running.length) return { runId: running[0].id, status: "skipped", stats: {}, issues: 0, error: "A sync is already running" };
-  await db.update(schema.syncRuns).set({ status: "failed", error: "Interrupted", finishedAt: started }).where(eq(schema.syncRuns.status, "running"));
+  let run: { id: number };
+  if (opts.claimedRunId) run = { id: opts.claimedRunId };
+  else {
+    // Single-flight: skip if another run started in the last 10 minutes and is still running.
+    const tenMinAgo = new Date(Date.now() - 10 * 60_000).toISOString();
+    const running = await db
+      .select({ id: schema.syncRuns.id })
+      .from(schema.syncRuns)
+      .where(and(eq(schema.syncRuns.status, "running"), gt(schema.syncRuns.startedAt, tenMinAgo)))
+      .limit(1);
+    if (running.length) return { runId: running[0].id, status: "skipped", stats: {}, issues: 0, error: "A sync is already running" };
+    await db.update(schema.syncRuns).set({ status: "failed", error: "Interrupted", finishedAt: started }).where(eq(schema.syncRuns.status, "running"));
 
-  const [run] = await db
-    .insert(schema.syncRuns)
-    .values({ mode: opts.mode, trigger: opts.trigger, triggeredBy: opts.triggeredBy ?? null, startedAt: started, status: "running" })
-    .returning({ id: schema.syncRuns.id });
+    [run] = await db
+      .insert(schema.syncRuns)
+      .values({ mode: opts.mode, trigger: opts.trigger, triggeredBy: opts.triggeredBy ?? null, startedAt: started, status: "running" })
+      .returning({ id: schema.syncRuns.id });
+  }
 
   const stats: SyncResult["stats"] = {};
   try {
@@ -163,4 +171,37 @@ export async function lastSuccessfulRun() {
     .orderBy(desc(schema.syncRuns.id))
     .limit(1);
   return r ?? null;
+}
+
+/** Minutes after the last sync started before opening a page starts a new one. */
+export const AUTO_SYNC_AFTER_MIN = 15;
+
+/** On by default on Vercel; AUTO_SYNC=0 turns it off, AUTO_SYNC=1 turns it on elsewhere (off in tests). */
+export function autoSyncEnabled() {
+  if (process.env.AUTO_SYNC === "0") return false;
+  return process.env.AUTO_SYNC === "1" || Boolean(process.env.VERCEL);
+}
+
+/**
+ * Run after a page is sent (next/server `after`): if no sync started in the last
+ * AUTO_SYNC_AFTER_MIN minutes, run a quick one. The check and the claim happen under a
+ * transaction-level advisory lock, so many pages opened at once start only one sync.
+ */
+export async function syncIfStale(now = new Date()): Promise<SyncResult | null> {
+  const db = await getDb();
+  const since = new Date(now.getTime() - AUTO_SYNC_AFTER_MIN * 60_000).toISOString();
+  const claimed = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(727274002)`);
+    const recent = await tx.select({ id: schema.syncRuns.id }).from(schema.syncRuns).where(gt(schema.syncRuns.startedAt, since)).limit(1);
+    if (recent.length) return null;
+    // A run still marked "running" from before then was cut off.
+    await tx.update(schema.syncRuns).set({ status: "failed", error: "Interrupted", finishedAt: now.toISOString() }).where(eq(schema.syncRuns.status, "running"));
+    const [r] = await tx
+      .insert(schema.syncRuns)
+      .values({ mode: "quick", trigger: "auto", triggeredBy: "page opened", startedAt: now.toISOString(), status: "running" })
+      .returning({ id: schema.syncRuns.id });
+    return r.id;
+  });
+  if (claimed == null) return null;
+  return runSync({ mode: "quick", trigger: "auto", triggeredBy: "page opened", claimedRunId: claimed });
 }
