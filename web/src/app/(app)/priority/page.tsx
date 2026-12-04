@@ -201,7 +201,7 @@ export default async function Priority({ searchParams }: { searchParams: Promise
                 key={editing?.id ?? "new"}
                 statuses={PRIORITY_STATUSES}
                 asanaSites={names}
-                value={editing ? { id: editing.id, site: editing.site, customer: editing.customer, requestedBy: editing.requestedBy, sla: editing.sla, status: editing.status, comments: editing.comments, etd: editing.etd, asanaSite: editing.asanaSite } : undefined}
+                value={editing ? { id: editing.id, site: editing.site, customer: editing.customer, requestedBy: editing.requestedBy, sla: editing.sla, status: editing.status, comments: editing.comments, etd: editing.etd, asanaSite: editing.asanaSite, inspectionType: editing.inspectionType } : undefined}
               />
             </CardBody>
           </Card>

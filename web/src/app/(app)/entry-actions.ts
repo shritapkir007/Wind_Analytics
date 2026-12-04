@@ -18,6 +18,7 @@ import { leaveDaysRequested } from "@/lib/domain/calendar-engine";
 import { refreshAlerts } from "@/lib/domain/alerts";
 import { getProcessTargets, getSettings, saveProcessTargets as saveProcessTargets_ } from "@/lib/domain/settings";
 import { RANGE_RE, upperEnd } from "@/lib/targets";
+import { INSPECTION_TYPES } from "@/lib/priority";
 
 export interface Result {
   ok: boolean;
@@ -606,6 +607,8 @@ const PriorityInput = z.object({
   etd: isoDate.optional().or(z.literal("")),
   /** The Asana "Site" to count; "" = match by the site name. */
   asanaSite: z.string().trim().max(160).default(""),
+  /** Count only this inspection type; "" = all types. */
+  inspectionType: z.enum(["", ...INSPECTION_TYPES]).default(""),
 });
 
 export async function savePrioritySite(input: z.input<typeof PriorityInput>): Promise<Result> {
@@ -628,6 +631,7 @@ export async function savePrioritySite(input: z.input<typeof PriorityInput>): Pr
       comments: v.comments,
       etd: v.etd || null,
       asanaSite: v.asanaSite || null,
+      inspectionType: v.inspectionType || null,
       updatedBy: user.email,
       updatedAt: nowIso(),
       hash: "",

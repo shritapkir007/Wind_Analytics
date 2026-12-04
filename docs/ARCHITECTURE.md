@@ -616,6 +616,9 @@ so the app reads Asana directly for everything that sheet held.
     WTG is open on the QI board for the same site, is left out of Prescreen / Analysis / FQC.
   * Inspection type = the "Inspection Type - Wind" values of the site's open pipeline and QI tasks,
     shortened ("Blade External" → External), External / Internal / ZDT first; "—" when none.
+    A lead can also pick the site's inspection type in the form (`priority_sites.inspection_type`,
+    migration 0009; External / Internal / ZDT, empty = all types): then only that type's tasks are
+    counted (Prescreen, Analysis, FQC, QI) and the column shows the picked type.
     The *Inspection type* filter (multi-select) keeps sites with any picked type; "(not set)" = no
     open tasks.
   * **Ready to close** (decision 4 Dec): Status is set by leads, never from Asana. A site that is

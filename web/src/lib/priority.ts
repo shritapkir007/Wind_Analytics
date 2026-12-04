@@ -44,7 +44,9 @@ export interface SiteCounts {
   types: string[];
 }
 
-const TYPE_ORDER = ["External", "Internal", "ZDT"];
+/** Inspection types a lead can pick for a priority site (short names, as shown in the app). */
+export const INSPECTION_TYPES = ["External", "Internal", "ZDT"] as const;
+const TYPE_ORDER: readonly string[] = INSPECTION_TYPES;
 /** "Blade External" → "External". */
 export const shortType = (t: string) => t.trim().replace(/^blade\s+/i, "").replace(/^zdt$/i, "ZDT");
 
@@ -66,11 +68,12 @@ export function matchSite(name: string, picked: string | null | undefined, sites
   return { site: null, match: "none", candidates: [] };
 }
 
-/** Live counts for one priority site. */
-export function siteCounts(name: string, picked: string | null | undefined, tasks: SiteTask[], sites = distinctSites(tasks)): SiteCounts {
+/** Live counts for one priority site; with `type` ("External", …) only tasks of that inspection type count. */
+export function siteCounts(name: string, picked: string | null | undefined, tasks: SiteTask[], sites = distinctSites(tasks), type?: string | null): SiteCounts {
   const m = matchSite(name, picked, sites);
   const key = m.site ? norm(m.site) : null;
-  const mine = key ? tasks.filter((t) => t.site && norm(t.site) === key) : [];
+  const want = type?.trim() ? norm(type) : null;
+  const mine = key ? tasks.filter((t) => t.site && norm(t.site) === key && (!want || norm(shortType(t.inspectionType ?? "")) === want)) : [];
   // A WTG with a quality issue counts in QI only: its pipeline task has a status other than
   // Priority / In Progress / Not Started (e.g. "Quality Issue"), or the WTG is open on the QI board.
   const qiWtgs = new Set(mine.filter((t) => t.board === "qi" && t.wtg?.trim()).map((t) => norm(t.wtg!)));

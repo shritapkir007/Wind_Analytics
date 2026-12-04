@@ -3,7 +3,7 @@ import { asc, desc, gte, inArray } from "drizzle-orm";
 import { getDb, schema } from "../db";
 import { addDays } from "./dates";
 import { PIPELINE_TRACKERS, QUALITY_TRACKERS, isDone, type Tracker } from "../pipeline";
-import { distinctSites, siteCounts, type SiteCounts } from "../priority";
+import { distinctSites, siteCounts, type SiteCounts, type SiteTask } from "../priority";
 
 export interface StageView {
   id: string;
@@ -125,11 +125,17 @@ export async function asanaSites(): Promise<string[]> {
   return distinctSites(await siteTasks());
 }
 
+function liveCounts(r: typeof schema.prioritySites.$inferSelect, tasks: SiteTask[], sites: string[]): PrioritySite["live"] {
+  const c = siteCounts(r.site, r.asanaSite, tasks, sites, r.inspectionType);
+  // a picked inspection type is what the site is about, even before Asana has tasks of it
+  return { ...c, types: r.inspectionType ? [r.inspectionType] : c.types, asanaRead: tasks.length > 0 };
+}
+
 /** Priority sites, open ones first (then by ETD), each with its live Asana counts. */
 export async function prioritySites(): Promise<PrioritySite[]> {
   const db = await getDb();
   const [list, tasks] = await Promise.all([db.select().from(schema.prioritySites).orderBy(asc(schema.prioritySites.sortOrder), desc(schema.prioritySites.updatedAt)), siteTasks()]);
   const sites = distinctSites(tasks);
-  const rows = list.map((r) => ({ ...r, live: { ...siteCounts(r.site, r.asanaSite, tasks, sites), asanaRead: tasks.length > 0 } }));
+  const rows = list.map((r) => ({ ...r, live: liveCounts(r, tasks, sites) }));
   return rows.sort((a, b) => Number(isDone(a.status)) - Number(isDone(b.status)) || (a.etd ?? "9999").localeCompare(b.etd ?? "9999") || a.sortOrder - b.sortOrder);
 }

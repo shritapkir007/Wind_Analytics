@@ -59,6 +59,17 @@ describe("priority sites: live counts", () => {
     expect(siteCounts("Ostro Kutch", "", tasks)).toMatchObject({ match: "exact", prescreen: 1, analysis: 0, fqc: 1, wtgs: 2, qi: 1 });
   });
 
+  it("with an inspection type picked, only that type counts", () => {
+    const typed = [
+      { ...t("pipeline", "Thanet", "Prescreen"), inspectionType: "Blade External" },
+      { ...t("pipeline", "Thanet", "Analysis"), inspectionType: "Blade Internal" },
+      { ...t("qi", "Thanet", "Ops - Action Needed"), inspectionType: "Blade Internal" },
+    ];
+    expect(siteCounts("Thanet", null, typed, undefined, "External")).toMatchObject({ prescreen: 1, analysis: 0, qi: 0, wtgs: 1, types: ["External"] });
+    expect(siteCounts("Thanet", null, typed, undefined, "Internal")).toMatchObject({ prescreen: 0, analysis: 1, qi: 1, wtgs: 1, types: ["Internal"] });
+    expect(siteCounts("Thanet", null, typed, undefined, "")).toMatchObject({ wtgs: 2, qi: 1, types: ["External", "Internal"] });
+  });
+
   it("a finished or unknown site counts zero", () => {
     expect(siteCounts("Foard City", null, tasks)).toMatchObject({ match: "none", wtgs: 0, qi: 0, types: [] });
     expect(siteCounts("Foard City", "Foard City", tasks)).toMatchObject({ match: "set", wtgs: 0 });

@@ -1,0 +1,1 @@
+ALTER TABLE "priority_sites" ADD COLUMN "inspection_type" text;
