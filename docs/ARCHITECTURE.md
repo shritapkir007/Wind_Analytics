@@ -569,7 +569,9 @@ active work). *Not in active work* stays a single choice (not counted / counted 
 The explorer opens on the **Wind Analysis Pipeline** board (decision 3 Dec): with no Board in the URL
 and no Tracker, Board = pipeline. A Tracker link (Dashboard cards, e.g. External Quality Issues or the
 holding queues) opens on every board, since those tasks live on other boards. Unticking the board or
-removing its chip writes `board=all`. The *Quality issues* KPI counts the QI board with every filter
+removing its chip writes `board=all`. *By analysis team* counts tasks in the **Analysis** section only (decision 4 Dec): the
+Analysis Team field stays set after a task moves to FQC, so counting every section made Zeitview +
+Accurance exceed the Analysis count. Clicking a team filters Section = Analysis too. The *Quality issues* KPI counts the QI board with every filter
 but Board.
 Statuses picked by hand are shown even when they are not in active work, so picking *Quality Issue*
 lists those tasks without changing the *Not in active work* switch. KPIs, click-to-filter breakdowns, and a sortable task table
