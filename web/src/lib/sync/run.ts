@@ -67,12 +67,12 @@ export async function runSync(opts: {
   let run: { id: number };
   if (opts.claimedRunId) run = { id: opts.claimedRunId };
   else {
-    // Single-flight: skip if another run started in the last 10 minutes and is still running.
-    const tenMinAgo = new Date(Date.now() - 10 * 60_000).toISOString();
+    // Single-flight: skip if another run is still running (one older than RUN_LIMIT_MIN was cut off).
+    const limit = new Date(Date.now() - RUN_LIMIT_MIN * 60_000).toISOString();
     const running = await db
       .select({ id: schema.syncRuns.id })
       .from(schema.syncRuns)
-      .where(and(eq(schema.syncRuns.status, "running"), gt(schema.syncRuns.startedAt, tenMinAgo)))
+      .where(and(eq(schema.syncRuns.status, "running"), gt(schema.syncRuns.startedAt, limit)))
       .limit(1);
     if (running.length) return { runId: running[0].id, status: "skipped", stats: {}, issues: 0, error: "A sync is already running" };
     await db.update(schema.syncRuns).set({ status: "failed", error: "Interrupted", finishedAt: started }).where(eq(schema.syncRuns.status, "running"));
@@ -85,6 +85,9 @@ export async function runSync(opts: {
 
   const stats: SyncResult["stats"] = {};
   try {
+    // Tests only (never on Vercel): make a sync slow enough to overlap another one.
+    const delay = Number(process.env.SYNC_TEST_DELAY_MS);
+    if (delay > 0 && !process.env.VERCEL) await new Promise((ok) => setTimeout(ok, delay));
     const snap = await collect(opts.source ?? getSource(), opts.mode);
     const issues = [...snap.issues, ...reconcile(snap, todayIST())];
 
@@ -171,6 +174,31 @@ export async function lastSuccessfulRun() {
     .orderBy(desc(schema.syncRuns.id))
     .limit(1);
   return r ?? null;
+}
+
+/**
+ * A run still marked "running" after this many minutes was cut off: on Vercel a sync runs inside
+ * a function limited to 300 s (maxDuration), so it cannot still be going.
+ */
+export const RUN_LIMIT_MIN = 6;
+
+/** What the header and the Sync now button poll: the latest good sync and the run in progress, if any. */
+export async function syncState(now = new Date()) {
+  const db = await getDb();
+  const limit = new Date(now.getTime() - RUN_LIMIT_MIN * 60_000).toISOString();
+  const [good] = await db
+    .select({ id: schema.syncRuns.id, finishedAt: schema.syncRuns.finishedAt })
+    .from(schema.syncRuns)
+    .where(inArray(schema.syncRuns.status, ["success", "partial"]))
+    .orderBy(desc(schema.syncRuns.id))
+    .limit(1);
+  const [running] = await db
+    .select({ id: schema.syncRuns.id, startedAt: schema.syncRuns.startedAt, trigger: schema.syncRuns.trigger, triggeredBy: schema.syncRuns.triggeredBy })
+    .from(schema.syncRuns)
+    .where(and(eq(schema.syncRuns.status, "running"), gt(schema.syncRuns.startedAt, limit)))
+    .orderBy(desc(schema.syncRuns.id))
+    .limit(1);
+  return { lastGoodId: good?.id ?? null, lastGoodAt: good?.finishedAt ?? null, running: running ?? null };
 }
 
 /** Minutes after the last sync started before opening a page starts a new one. */

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import { useSyncWatch, type SyncWatch } from "./sync-watch";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   BarChart3,
@@ -151,7 +152,7 @@ export function Shell({
 }: {
   children: ReactNode;
   user: { name: string; email: string; role: string };
-  sync: { label: string; tone: "good" | "warning" | "critical"; title: string };
+  sync: { label: string; tone: "good" | "warning" | "critical"; title: string; watch?: SyncWatch };
   alertCount: number;
   nav: NavInfo;
 }) {
@@ -186,6 +187,7 @@ export function Shell({
       localStorage.setItem("wind.theme", next);
     } catch {}
   };
+  const syncing = useSyncWatch(sync.watch);
   const dot = sync.tone === "good" ? "bg-[var(--good-mark)]" : sync.tone === "warning" ? "bg-warning" : "bg-critical";
 
   return (
@@ -234,7 +236,7 @@ export function Shell({
             <Link href="/data-sources" title={sync.title} className="hidden items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-[12px] text-ink-2 hover:bg-surface-2 sm:flex">
               <span className={`h-2 w-2 rounded-full ${dot}`} aria-hidden />
               <span className="sr-only">Sync status:</span>
-              {sync.label}
+              {syncing ? "Syncing…" : sync.label}
             </Link>
             <button type="button" onClick={toggleTheme} className="rounded-lg p-2 text-ink-2 hover:bg-surface-2" aria-label="Toggle dark mode">
               {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}

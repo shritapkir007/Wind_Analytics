@@ -5,7 +5,7 @@ import { Shell } from "@/components/shell";
 import { currentUser } from "@/auth";
 import { getDb, schema, withDbTimeout } from "@/lib/db";
 import { canApproveFor, getDataMode, whoAmI } from "@/lib/entry/store";
-import { autoSyncEnabled, syncIfStale } from "@/lib/sync/run";
+import { AUTO_SYNC_AFTER_MIN, RUN_LIMIT_MIN, autoSyncEnabled, syncIfStale } from "@/lib/sync/run";
 
 export const dynamic = "force-dynamic";
 // Room for a background sync started after the page is sent (see syncIfStale).
@@ -45,7 +45,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     );
   const last = runs[0];
   const lastGood = runs.find((r) => r.status === "success" || r.status === "partial");
-  const sync = !last
+  const minsSince = (iso: string | null | undefined) => (iso ? (Date.now() - Date.parse(iso)) / 60000 : Infinity);
+  const runningNow = last?.status === "running" && minsSince(last.startedAt) < RUN_LIMIT_MIN;
+  const sync = runningNow
+    ? { label: "Syncing…", tone: "good" as const, title: `A sync is running (started ${ago(last.startedAt)}); the page refreshes when it finishes` }
+    : !last
     ? { label: "Never synced", tone: "critical" as const, title: "No data yet — run a sync from Data Sources" }
     : last.status === "failed"
       ? { label: `Sync failed · data from ${lastGood?.finishedAt ? ago(lastGood.finishedAt) : "never"}`, tone: "critical" as const, title: last.error ?? "Last sync failed" }
@@ -54,10 +58,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           tone: last.status === "partial" ? ("warning" as const) : ("good" as const),
           title: `Last successful sync: ${(lastGood ?? last).finishedAt}`,
         };
+  // While a sync runs, or one is about to start in the background, the header polls and the
+  // page refreshes itself when the new data is in.
+  const watch = mode !== "app" && (runningNow || (autoSyncEnabled() && minsSince(last?.startedAt) >= AUTO_SYNC_AFTER_MIN)) ? { lastGoodId: lastGood?.id ?? null, runningId: runningNow ? last.id : null } : undefined;
   const status =
     mode === "app"
       ? { label: "Live · in-app entry", tone: "good" as const, title: "Data is entered in the app; dashboards update on every save" }
-      : sync;
+      : { ...sync, watch };
   return (
     <Suspense fallback={<p className="p-8 text-center text-[13px] text-muted">Loading Wind Ops…</p>}>
       <Shell user={user} sync={status} alertCount={Number(alerts?.n ?? 0)} nav={{ mode, role: user.role, pending }}>
