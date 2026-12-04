@@ -863,6 +863,24 @@ export function PrioritySiteForm({ value, statuses, asanaSites, onDone }: { valu
   );
 }
 
+export function MarkSiteComplete({ id, site }: { id: string; site: string }) {
+  const { pending, res, run } = useAction();
+  return (
+    <>
+      <button
+        type="button"
+        className="inline-flex items-center gap-1 rounded-md border border-good/50 px-1.5 py-0.5 text-[11.5px] font-medium text-good hover:bg-good-soft disabled:opacity-60"
+        disabled={pending}
+        onClick={() => confirm(`Mark ${site} as Complete?`) && run(() => A.completePrioritySite(id))}
+      >
+        {pending ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <Check size={12} aria-hidden />}
+        Mark complete
+      </button>
+      {res && !res.ok && <Status res={res} />}
+    </>
+  );
+}
+
 export function DeletePrioritySite({ id, site }: { id: string; site: string }) {
   const { pending, run } = useAction();
   return (

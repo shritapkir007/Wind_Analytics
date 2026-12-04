@@ -617,7 +617,13 @@ so the app reads Asana directly for everything that sheet held.
   * Inspection type = the "Inspection Type - Wind" values of the site's open pipeline and QI tasks,
     shortened ("Blade External" → External), External / Internal / ZDT first; "—" when none.
     The *Inspection type* filter (multi-select) keeps sites with any picked type; "(not set)" = no
-    open tasks. WTGs = Prescreen + Analysis + FQC, as in the
+    open tasks.
+  * **Ready to close** (decision 4 Dec): Status is set by leads, never from Asana. A site that is
+    not Complete and not On hold, with no WTG in Prescreen / Analysis / FQC and no open quality
+    issue in Asana, shows "Nothing open in Asana — done?" and a *Mark complete* button (leads; asks
+    to confirm, sets Status = Complete, audited as "completed"). Not shown before Asana has been
+    read, nor when several Asana sites fit. Filter Asana = "Ready to close" and a quick
+    *Ready to close (n)* link list them (`readyToClose` in `web/src/lib/priority.ts`). WTGs = Prescreen + Analysis + FQC, as in the
     old sheet. The old typed-in columns (`wtgs`, `prescreen`, `analysis`, `fqc`) are kept but no
     longer shown.
 * **What did not reproduce.** On 4 Dec the sheet said ZV Analysis 845 and External QI "Ops – action

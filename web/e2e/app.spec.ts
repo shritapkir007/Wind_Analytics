@@ -137,6 +137,10 @@ test("priority sites are kept in the app while it reads the sheets; open ones sh
   await expect(page.getByRole("row", { name: new RegExp(name) })).toBeVisible();
   await page.goto("/dashboard");
   await expect(page.getByText(name)).toBeVisible();
+  // Asana never read here: no "ready to close" flag (it would flag every site)
+  await page.goto("/priority?asana=close");
+  await expect(page.getByText("No sites match these filters.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mark complete" })).toHaveCount(0);
   // complete it: it leaves the dashboard
   await page.goto("/priority");
   await page.getByRole("row", { name: new RegExp(name) }).getByRole("link", { name: "Edit" }).click();
