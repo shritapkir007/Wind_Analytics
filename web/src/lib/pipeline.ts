@@ -29,7 +29,6 @@ export const TRACKERS: Tracker[] = [
       s("prescreen", "Prescreen"),
       s("zv_analysis", "ZV Analysis"),
       s("accurance_analysis", "Accurance Analysis"),
-      s("vindson_analysis", "Vindson Analysis"),
       s("nordex_analysis", "Nordex Analysis"),
       s("nordex_fqc", "Nordex FQC"),
       s("fqc", "FQC"),
