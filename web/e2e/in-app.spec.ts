@@ -111,8 +111,8 @@ test("record inventory", async ({ page }) => {
 
 test("add a priority site; the dashboard shows it", async ({ page }) => {
   await page.goto("/priority");
-  await page.getByLabel("Site", { exact: true }).fill("Test Ridge");
-  await page.getByLabel("Customer", { exact: true }).fill("Vestas");
+  await page.locator("#edit").getByLabel("Site", { exact: true }).fill("Test Ridge");
+  await page.locator("#edit").getByLabel("Customer", { exact: true }).fill("Vestas");
   await page.getByRole("button", { name: "Add priority site" }).click();
   await expect(page.getByText("Test Ridge saved")).toBeVisible();
   await page.goto("/dashboard");

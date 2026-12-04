@@ -81,3 +81,83 @@ export function distinctSites(tasks: SiteTask[]): string[] {
   for (const t of tasks) if (t.site?.trim() && !out.has(norm(t.site))) out.set(norm(t.site), t.site.trim());
   return [...out.values()].sort((a, b) => a.localeCompare(b));
 }
+
+// ---------------------------------------------------------------------------------------------
+// Filters on the Priority sites page.
+
+/** A priority site as the filters see it. */
+export interface FilterableSite {
+  site: string;
+  customer: string;
+  requestedBy: string;
+  sla: string;
+  status: string;
+  comments: string;
+  etd: string | null;
+  live: Pick<SiteCounts, "asanaSite" | "match" | "wtgs">;
+}
+
+export const SITE_FILTER_KEYS = ["status", "customer", "by", "sla"] as const;
+export type SiteFilterKey = (typeof SITE_FILTER_KEYS)[number];
+
+export interface SiteFilters extends Partial<Record<SiteFilterKey, string[]>> {
+  /** overdue = ETD passed and not complete; soon = due within 2 days; none = no ETD. */
+  etd?: "overdue" | "soon" | "none";
+  /** wtgs = open WTGs in Asana; none = no open WTGs; pick = several Asana sites fit. */
+  asana?: "wtgs" | "none" | "pick";
+  q?: string;
+}
+
+const FIELD: Record<SiteFilterKey, (s: FilterableSite) => string> = {
+  status: (s) => s.status,
+  customer: (s) => s.customer,
+  by: (s) => s.requestedBy,
+  sla: (s) => s.sla,
+};
+
+/** One value per spelling ("In-progress" and "In progress" are the same); "_none" = not set ("", "--"). */
+export const siteValueKey = (v: string) => norm(v) || "_none";
+
+function addDays(iso: string, n: number) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+export function etdState(s: Pick<FilterableSite, "etd" | "status">, today: string, done: (status: string) => boolean): "overdue" | "soon" | "later" | "none" {
+  if (!s.etd) return "none";
+  if (done(s.status)) return "later";
+  if (s.etd < today) return "overdue";
+  return s.etd <= addDays(today, 2) ? "soon" : "later";
+}
+
+export function filterSites<T extends FilterableSite>(rows: T[], f: SiteFilters, today: string, done: (status: string) => boolean, skip?: SiteFilterKey): T[] {
+  const q = norm(f.q ?? "");
+  return rows.filter((s) => {
+    for (const k of SITE_FILTER_KEYS) {
+      if (k === skip || !f[k]?.length) continue;
+      if (!f[k]!.includes(siteValueKey(FIELD[k](s)))) return false;
+    }
+    if (f.etd && etdState(s, today, done) !== f.etd) return false;
+    if (f.asana === "wtgs" && !(s.live.match !== "ambiguous" && s.live.wtgs > 0)) return false;
+    if (f.asana === "none" && !(s.live.match !== "ambiguous" && s.live.wtgs === 0)) return false;
+    if (f.asana === "pick" && s.live.match !== "ambiguous") return false;
+    if (q && !norm([s.site, s.customer, s.requestedBy, s.comments, s.live.asanaSite ?? ""].join(" ")).includes(q)) return false;
+    return true;
+  });
+}
+
+/** Values of one field with how many sites (matching the other filters) have each. */
+export function siteOptions<T extends FilterableSite>(rows: T[], f: SiteFilters, k: SiteFilterKey, today: string, done: (status: string) => boolean) {
+  const out = new Map<string, { value: string; label: string; n: number }>();
+  for (const s of filterSites(rows, f, today, done, k)) {
+    const raw = FIELD[k](s).trim();
+    const key = siteValueKey(raw);
+    const o = out.get(key) ?? { value: key, label: key === "_none" ? "(not set)" : raw, n: 0 };
+    o.n++;
+    out.set(key, o);
+  }
+  // keep picked values listed even when nothing matches them now
+  for (const v of f[k] ?? []) if (!out.has(v)) out.set(v, { value: v, label: rows.map((s) => FIELD[k](s).trim()).find((x) => siteValueKey(x) === v) || "(not set)", n: 0 });
+  return [...out.values()].sort((a, b) => (a.value === "_none" ? 1 : b.value === "_none" ? -1 : a.label.localeCompare(b.label)));
+}

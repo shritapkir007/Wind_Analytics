@@ -4,8 +4,8 @@
 // Rules (from the team):
 // - Only open (not completed) top-level tasks are counted.
 // - Wind Analysis Pipeline: sections Prescreen / Analysis / FQC, split by "Inspection Type - Wind"
-//   (Blade External / Internal / ZDT). External Analysis is split by "Analysis Team_W" (Zeitview →
-//   ZV Analysis, Accurance, Vindson). Nordex is identified by Client and counted in its own External
+//   (Blade External / Internal / ZDT). External Analysis is split by "Analysis Team_W" (Accurance →
+//   Accurance Analysis; any other team or none → ZV Analysis). Nordex is identified by Client and counted in its own External
 //   stages (Nordex Analysis / Nordex FQC), not in ZV Analysis / FQC.
 // - Quality issues come from the Wind – Quality Issues board only, for External, Internal and ZDT
 //   alike. "Awaiting Recapture/Reupload" is its own stage; "Duplicate/Cancelled" is not counted.
@@ -131,7 +131,7 @@ export function classifyTask(board: string, task: OpenTask): { tracker: string; 
       const nordex = /nordex/i.test(task.fields[CF.client] ?? "");
       const team = norm(task.fields[CF.analysisTeam] ?? "");
       if (sec === "prescreen") return { tracker: "ext", stage: "prescreen" };
-      if (sec === "analysis") return { tracker: "ext", stage: nordex ? "nordex_analysis" : team === "accurance" ? "accurance_analysis" : team === "vindson" ? "vindson_analysis" : "zv_analysis" };
+      if (sec === "analysis") return { tracker: "ext", stage: nordex ? "nordex_analysis" : team === "accurance" ? "accurance_analysis" : "zv_analysis" };
       return { tracker: "ext", stage: nordex ? "nordex_fqc" : "fqc" };
     }
     return { tracker, stage: sec === "fqc" ? "fqc" : "prescreen_analysis" };

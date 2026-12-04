@@ -32,7 +32,7 @@ describe("Asana counting rules (decision 2 Dec)", () => {
       },
       known,
     );
-    expect([get(rows, "ext", "prescreen"), get(rows, "ext", "zv_analysis"), get(rows, "ext", "accurance_analysis"), get(rows, "ext", "vindson_analysis"), get(rows, "ext", "nordex_analysis"), get(rows, "ext", "nordex_fqc"), get(rows, "ext", "fqc")]).toEqual([2, 1, 1, 1, 1, 1, 1]);
+    expect([get(rows, "ext", "prescreen"), get(rows, "ext", "zv_analysis"), get(rows, "ext", "accurance_analysis"), get(rows, "ext", "nordex_analysis"), get(rows, "ext", "nordex_fqc"), get(rows, "ext", "fqc")]).toEqual([2, 2, 1, 1, 1, 1]); // a Vindson task counts in ZV Analysis
     expect([get(rows, "int", "prescreen_analysis"), get(rows, "int", "fqc"), get(rows, "zdt", "prescreen_analysis"), get(rows, "zdt", "fqc")]).toEqual([2, 1, 1, 0]);
     expect([get(rows, "pipeline", "_other_inspection_type"), get(rows, "pipeline", "_no_inspection_type")]).toEqual([1, 1]);
     // quality issues are not taken from the pipeline
