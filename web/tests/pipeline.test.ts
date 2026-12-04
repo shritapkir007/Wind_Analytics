@@ -39,8 +39,8 @@ describe("priority sites: which Asana site", () => {
 describe("priority sites: live counts", () => {
   const t = (board: string, site: string | null, section: string, status: string | null = null, wtg: string | null = null): SiteTask => ({ board, site, section, status, wtg });
   const tasks = [
-    t("pipeline", "Envision- Cleanmax Babra- P-8003", "Prescreen"),
-    t("pipeline", "Envision- Cleanmax Babra- P-8003", "Prescreen"),
+    { ...t("pipeline", "Envision- Cleanmax Babra- P-8003", "Prescreen"), inspectionType: "Blade Internal" },
+    { ...t("pipeline", "Envision- Cleanmax Babra- P-8003", "Prescreen"), inspectionType: "Blade External" },
     t("pipeline", "Envision- Cleanmax Babra- P-8003", "Analysis"),
     t("pipeline", "envision- cleanmax babra- p-8003", "FQC"), // same site, other spelling
     t("pipeline", "Envision- Cleanmax Babra- P-8003", "Pending Upload"), // not counted
@@ -55,12 +55,12 @@ describe("priority sites: live counts", () => {
   ];
 
   it("counts WTGs per section and open quality issues", () => {
-    expect(siteCounts("Cleanmax Babra- P-8003", null, tasks)).toMatchObject({ asanaSite: "Envision- Cleanmax Babra- P-8003", prescreen: 2, analysis: 1, fqc: 1, qi: 1, wtgs: 4 });
+    expect(siteCounts("Cleanmax Babra- P-8003", null, tasks)).toMatchObject({ asanaSite: "Envision- Cleanmax Babra- P-8003", prescreen: 2, analysis: 1, fqc: 1, qi: 1, wtgs: 4, types: ["External", "Internal"] });
     expect(siteCounts("Ostro Kutch", "", tasks)).toMatchObject({ match: "exact", prescreen: 1, analysis: 0, fqc: 1, wtgs: 2, qi: 1 });
   });
 
   it("a finished or unknown site counts zero", () => {
-    expect(siteCounts("Foard City", null, tasks)).toMatchObject({ match: "none", wtgs: 0, qi: 0 });
+    expect(siteCounts("Foard City", null, tasks)).toMatchObject({ match: "none", wtgs: 0, qi: 0, types: [] });
     expect(siteCounts("Foard City", "Foard City", tasks)).toMatchObject({ match: "set", wtgs: 0 });
   });
 });

@@ -12,6 +12,7 @@ export interface SiteTask {
   /** Subtask Status (pipeline). */
   status?: string | null;
   wtg?: string | null;
+  inspectionType?: string | null;
 }
 
 export type SiteMatch =
@@ -39,7 +40,13 @@ export interface SiteCounts {
   qi: number;
   /** WTGs still being worked: Prescreen + Analysis + FQC (as in the old sheet). */
   wtgs: number;
+  /** Inspection types of the site's open tasks ("External", "Internal", "ZDT", …). */
+  types: string[];
 }
+
+const TYPE_ORDER = ["External", "Internal", "ZDT"];
+/** "Blade External" → "External". */
+export const shortType = (t: string) => t.trim().replace(/^blade\s+/i, "").replace(/^zdt$/i, "ZDT");
 
 /** Which Asana site a priority site is. */
 export function matchSite(name: string, picked: string | null | undefined, sites: string[]): { site: string | null; match: SiteMatch; candidates: string[] } {
@@ -81,6 +88,9 @@ export function siteCounts(name: string, picked: string | null | undefined, task
     fqc,
     qi: mine.filter((t) => t.board === "qi").length,
     wtgs: prescreen + analysis + fqc,
+    types: [...new Set(mine.map((t) => (t.inspectionType?.trim() ? shortType(t.inspectionType) : "")).filter(Boolean))].sort(
+      (a, b) => (TYPE_ORDER.indexOf(a) + 1 || 99) - (TYPE_ORDER.indexOf(b) + 1 || 99) || a.localeCompare(b),
+    ),
   };
 }
 

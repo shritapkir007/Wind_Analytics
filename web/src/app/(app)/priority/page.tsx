@@ -134,8 +134,8 @@ export default async function Priority({ searchParams }: { searchParams: Promise
           <Table className="max-h-[70vh] overflow-y-auto">
             <thead>
               <tr>
-                {["Site", "Customer", "Prescreen", "Analysis", "FQC", "QI", "WTGs", "Requested by", "SLA", "ETD", "Status", ...(edit ? [""] : [])].map((h, i) => (
-                  <th key={i} className={`${th} ${i >= 2 && i <= 6 ? "text-right" : ""}`}>{h}</th>
+                {["Site", "Customer", "Inspection type", "Prescreen", "Analysis", "FQC", "QI", "WTGs", "Requested by", "SLA", "ETD", "Status", ...(edit ? [""] : [])].map((h, i) => (
+                  <th key={i} className={`${th} ${i >= 3 && i <= 7 ? "text-right" : ""}`}>{h}</th>
                 ))}
               </tr>
             </thead>
@@ -152,6 +152,7 @@ export default async function Priority({ searchParams }: { searchParams: Promise
                       {s.comments && <span className="block text-[11.5px] font-normal text-ink-2">{s.comments}</span>}
                     </td>
                     <td className={td}>{s.customer || "—"}</td>
+                    <td className={`${td} whitespace-nowrap`}>{s.live.types.join(", ") || "—"}</td>
                     <td className={`${td} tnum text-right`}>{n(s.live.prescreen, s.live.match)}</td>
                     <td className={`${td} tnum text-right`}>{n(s.live.analysis, s.live.match)}</td>
                     <td className={`${td} tnum text-right`}>{n(s.live.fqc, s.live.match)}</td>
@@ -172,7 +173,7 @@ export default async function Priority({ searchParams }: { searchParams: Promise
                   </tr>
                 );
               })}
-              {shown.length === 0 && <tr><td className={td} colSpan={12}>{sites.length === 0 ? "No priority sites yet." : "No sites match these filters."}</td></tr>}
+              {shown.length === 0 && <tr><td className={td} colSpan={13}>{sites.length === 0 ? "No priority sites yet." : "No sites match these filters."}</td></tr>}
             </tbody>
           </Table>
         </Card>

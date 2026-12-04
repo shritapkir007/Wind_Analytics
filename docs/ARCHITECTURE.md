@@ -613,7 +613,9 @@ so the app reads Asana directly for everything that sheet held.
     are being worked (Subtask Status Priority / In Progress / Not Started or not set, as on the
     Dashboard). QI = open tasks on Wind – Quality Issues. A WTG with a quality issue counts in QI
     only (decision 4 Dec): its pipeline task ("Quality Issue" status), or any pipeline task whose
-    WTG is open on the QI board for the same site, is left out of Prescreen / Analysis / FQC. WTGs = Prescreen + Analysis + FQC, as in the
+    WTG is open on the QI board for the same site, is left out of Prescreen / Analysis / FQC.
+  * Inspection type = the "Inspection Type - Wind" values of the site's open pipeline and QI tasks,
+    shortened ("Blade External" → External), External / Internal / ZDT first; "—" when none. WTGs = Prescreen + Analysis + FQC, as in the
     old sheet. The old typed-in columns (`wtgs`, `prescreen`, `analysis`, `fqc`) are kept but no
     longer shown.
 * **What did not reproduce.** On 4 Dec the sheet said ZV Analysis 845 and External QI "Ops – action
