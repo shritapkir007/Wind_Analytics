@@ -108,7 +108,8 @@ export async function asanaReadStatus(today: string): Promise<{ lastRead: string
   return { lastRead, diagnostics };
 }
 
-export type PrioritySite = typeof schema.prioritySites.$inferSelect & { live: SiteCounts };
+/** live.asanaRead: false until a sync has stored open Asana tasks (then nothing is "ready to close"). */
+export type PrioritySite = typeof schema.prioritySites.$inferSelect & { live: SiteCounts & { asanaRead: boolean } };
 
 /** Open Asana tasks (pipeline + Quality Issues boards) with a site, for the priority-site counts. */
 async function siteTasks() {
@@ -129,6 +130,6 @@ export async function prioritySites(): Promise<PrioritySite[]> {
   const db = await getDb();
   const [list, tasks] = await Promise.all([db.select().from(schema.prioritySites).orderBy(asc(schema.prioritySites.sortOrder), desc(schema.prioritySites.updatedAt)), siteTasks()]);
   const sites = distinctSites(tasks);
-  const rows = list.map((r) => ({ ...r, live: siteCounts(r.site, r.asanaSite, tasks, sites) }));
+  const rows = list.map((r) => ({ ...r, live: { ...siteCounts(r.site, r.asanaSite, tasks, sites), asanaRead: tasks.length > 0 } }));
   return rows.sort((a, b) => Number(isDone(a.status)) - Number(isDone(b.status)) || (a.etd ?? "9999").localeCompare(b.etd ?? "9999") || a.sortOrder - b.sortOrder);
 }

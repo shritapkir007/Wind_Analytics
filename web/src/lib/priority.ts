@@ -103,6 +103,16 @@ export function distinctSites(tasks: SiteTask[]): string[] {
 // ---------------------------------------------------------------------------------------------
 // Filters on the Priority sites page.
 
+/**
+ * Not marked complete (nor on hold: a held site is often waiting for data), yet Asana has nothing open for it (no WTG in Prescreen / Analysis / FQC
+ * and no open quality issue): probably finished. Only a hint, a lead confirms with "Mark complete"
+ * (no open tasks can also mean the data has not reached Asana yet). Never when Asana has not been
+ * read, or when several Asana sites fit.
+ */
+export function readyToClose(s: Pick<FilterableSite, "status" | "live">, done: (status: string) => boolean): boolean {
+  return s.live.asanaRead !== false && !done(s.status) && !/hold/i.test(s.status) && s.live.match !== "ambiguous" && s.live.wtgs === 0 && !s.live.qi;
+}
+
 /** A priority site as the filters see it. */
 export interface FilterableSite {
   site: string;
@@ -112,7 +122,7 @@ export interface FilterableSite {
   status: string;
   comments: string;
   etd: string | null;
-  live: Pick<SiteCounts, "asanaSite" | "match" | "wtgs"> & { types?: string[] };
+  live: Pick<SiteCounts, "asanaSite" | "match" | "wtgs"> & { types?: string[]; qi?: number; asanaRead?: boolean };
 }
 
 export const SITE_FILTER_KEYS = ["status", "customer", "type", "by", "sla"] as const;
@@ -121,8 +131,8 @@ export type SiteFilterKey = (typeof SITE_FILTER_KEYS)[number];
 export interface SiteFilters extends Partial<Record<SiteFilterKey, string[]>> {
   /** overdue = ETD passed and not complete; soon = due within 2 days; none = no ETD. */
   etd?: "overdue" | "soon" | "none";
-  /** wtgs = open WTGs in Asana; none = no open WTGs; pick = several Asana sites fit. */
-  asana?: "wtgs" | "none" | "pick";
+  /** wtgs = open WTGs in Asana; none = no open WTGs; pick = several Asana sites fit; close = not complete but nothing open in Asana. */
+  asana?: "wtgs" | "none" | "pick" | "close";
   q?: string;
 }
 
@@ -162,6 +172,7 @@ export function filterSites<T extends FilterableSite>(rows: T[], f: SiteFilters,
     if (f.asana === "wtgs" && !(s.live.match !== "ambiguous" && s.live.wtgs > 0)) return false;
     if (f.asana === "none" && !(s.live.match !== "ambiguous" && s.live.wtgs === 0)) return false;
     if (f.asana === "pick" && s.live.match !== "ambiguous") return false;
+    if (f.asana === "close" && !readyToClose(s, done)) return false;
     if (q && !norm([s.site, s.customer, s.requestedBy, s.comments, s.live.asanaSite ?? "", ...(s.live.types ?? [])].join(" ")).includes(q)) return false;
     return true;
   });

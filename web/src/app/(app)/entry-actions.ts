@@ -642,6 +642,25 @@ export async function savePrioritySite(input: z.input<typeof PriorityInput>): Pr
   }
 }
 
+/** "Mark complete" on a site Asana has nothing open for: sets its status to Complete. */
+export async function completePrioritySite(id: string): Promise<Result> {
+  try {
+    const user = await requireRole("lead");
+    const db = await getDb();
+    const [row] = await db
+      .update(schema.prioritySites)
+      .set({ status: "Complete", updatedBy: user.email, updatedAt: nowIso() })
+      .where(eq(schema.prioritySites.id, id))
+      .returning({ site: schema.prioritySites.site });
+    if (!row) return { ok: false, message: "Site not found" };
+    await audit(user.email, "priority", id, "completed", { status: "Complete" });
+    await done(["/priority", "/dashboard"]);
+    return { ok: true, message: `${row.site} marked complete` };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
 export async function deletePrioritySite(id: string): Promise<Result> {
   try {
     const user = await requireRole("lead");

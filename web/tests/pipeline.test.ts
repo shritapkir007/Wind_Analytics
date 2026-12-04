@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PIPELINE_TRACKERS, QUALITY_TRACKERS, TRACKERS } from "@/lib/pipeline";
-import { filterSites, matchSite, siteCounts, siteOptions, type SiteTask } from "@/lib/priority";
+import { filterSites, matchSite, readyToClose, siteCounts, siteOptions, type SiteTask } from "@/lib/priority";
 
 describe("trackers", () => {
   it("splits the pipeline cards from the quality & audit panels", () => {
@@ -107,6 +107,14 @@ describe("priority sites: filters", () => {
     expect(names({ asana: "none" })).toEqual(["Engie Tattapparai", "Foard City"]);
     expect(names({ asana: "pick" })).toEqual(["Santa Cruz"]);
     expect(names({ q: "RESHOOT" })).toEqual(["Santa Cruz"]);
+  });
+
+  it("flags open sites with nothing open in Asana as ready to close", () => {
+    expect(names({ asana: "close" })).toEqual([]); // Engie is on hold, Foard City complete, Santa Cruz ambiguous, Ostro has WTGs
+    const engie = { ...rows[1], status: "In progress" };
+    expect(readyToClose(engie, done)).toBe(true);
+    expect(readyToClose({ ...engie, live: { ...engie.live, qi: 2 } }, done)).toBe(false); // open quality issues
+    expect(readyToClose({ ...engie, live: { ...engie.live, asanaRead: false } }, done)).toBe(false); // Asana never read
   });
 
   it("offers each field's values with counts under the other filters", () => {

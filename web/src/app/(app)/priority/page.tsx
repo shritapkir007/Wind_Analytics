@@ -4,10 +4,10 @@ import { todayIST } from "@/lib/config";
 import { addDays, fmtDate } from "@/lib/domain/dates";
 import { asanaSites, prioritySites, type PrioritySite } from "@/lib/domain/pipeline";
 import { PRIORITY_STATUSES, isDone } from "@/lib/pipeline";
-import { SITE_FILTER_KEYS, filterSites, siteOptions, type SiteFilterKey, type SiteFilters } from "@/lib/priority";
+import { SITE_FILTER_KEYS, filterSites, readyToClose, siteOptions, type SiteFilterKey, type SiteFilters } from "@/lib/priority";
 import type { SP } from "@/lib/view";
 import { Badge, Card, CardBody, CardHeader, PageHeader, Table, td, th } from "@/components/ui";
-import { DeletePrioritySite, PrioritySiteForm } from "@/components/entry/forms";
+import { DeletePrioritySite, MarkSiteComplete, PrioritySiteForm } from "@/components/entry/forms";
 import { AutoSubmitForm } from "@/components/auto-submit";
 import { MultiSelect } from "@/components/multi-select";
 
@@ -24,7 +24,7 @@ function matchNote(s: PrioritySite) {
 
 const LABEL: Record<SiteFilterKey, string> = { status: "Status", customer: "Customer", type: "Inspection type", by: "Requested by", sla: "SLA" };
 const ETD = { overdue: "Overdue", soon: "Due in 2 days", none: "No ETD" } as const;
-const ASANA = { wtgs: "Has WTGs in Asana", none: "No open WTGs", pick: "Asana site to pick" } as const;
+const ASANA = { wtgs: "Has WTGs in Asana", none: "No open WTGs", pick: "Asana site to pick", close: "Ready to close" } as const;
 const box = "h-9 w-full rounded-lg border border-line-strong bg-surface px-2 text-[13px] text-ink";
 
 function readFilters(sp: SP): SiteFilters {
@@ -122,6 +122,11 @@ export default async function Priority({ searchParams }: { searchParams: Promise
               ))}
               {filtered && <Link href="/priority" className="ml-1 text-accent hover:underline">Clear all</Link>}
               <span className="ml-auto flex gap-1.5">
+                {sites.some((x) => readyToClose(x, isDone)) && (
+                  <Link href={href({ asana: "close" })} className="rounded-full border border-good/50 px-2 py-0.5 text-ink hover:bg-good-soft">
+                    Ready to close ({sites.filter((x) => readyToClose(x, isDone)).length})
+                  </Link>
+                )}
                 <Link href={href({ etd: "overdue" })} className="rounded-full border border-critical/50 px-2 py-0.5 text-ink hover:bg-critical-soft">Overdue</Link>
                 <Link href={href({ status: siteOptions(sites, {}, "status", today, isDone).filter((o) => !isDone(o.label)).map((o) => o.value) })} className="rounded-full border border-line-strong px-2 py-0.5 text-ink hover:bg-surface-2">Open only</Link>
               </span>
@@ -163,7 +168,15 @@ export default async function Priority({ searchParams }: { searchParams: Promise
                     <td className={`${td} whitespace-nowrap`}>
                       <span className={late ? "font-medium text-critical" : soon ? "font-medium text-warning" : undefined}>{s.etd ? `${late ? "Overdue · " : ""}${fmtDate(s.etd, true)}` : "—"}</span>
                     </td>
-                    <td className={td}><Badge tone={isDone(s.status) ? "good" : /hold/i.test(s.status) ? "warning" : "neutral"}>{s.status || "—"}</Badge></td>
+                    <td className={td}>
+                      <Badge tone={isDone(s.status) ? "good" : /hold/i.test(s.status) ? "warning" : "neutral"}>{s.status || "—"}</Badge>
+                      {readyToClose(s, isDone) && (
+                        <span className="mt-1 block text-[11.5px] text-ink-2">
+                          Nothing open in Asana{edit ? " — done?" : ""}
+                          {edit && <span className="mt-1 block"><MarkSiteComplete id={s.id} site={s.site} /></span>}
+                        </span>
+                      )}
+                    </td>
                     {edit && (
                       <td className={`${td} whitespace-nowrap`}>
                         <Link href={`${href(f, { edit: s.id })}#edit`} className="mr-1 text-[13px] text-accent hover:underline">Edit</Link>
