@@ -603,6 +603,12 @@ so the app reads Asana directly for everything that sheet held.
     only Asana site that contains the name or is contained in it ("Cleanmax Babra- P-8003" →
     "Envision- Cleanmax Babra- P-8003"). When several fit ("Santa Cruz" → II, III, IV), nothing
     is counted and the page asks a lead to pick one. When none fits, the site has no open WTGs.
+  * **Filters** (decision 4 Dec, same pattern as the explorer, in the URL so views can be shared):
+    multi-select Status, Customer, Requested by, SLA (spellings such as "In-progress" / "In progress"
+    count as one value; "" and "--" are "(not set)"), ETD (overdue = past and not complete, due in 2
+    days, no ETD), Asana (has WTGs, no open WTGs, site to pick) and a search over site, customer,
+    requester, comments and Asana site. Removable chips, "Showing n of m", quick *Overdue* and
+    *Open only* links. Logic in `filterSites` / `siteOptions` (`web/src/lib/priority.ts`).
   * Prescreen / Analysis / FQC = open tasks in those sections of the Wind Analysis Pipeline (any
     status). QI = open tasks on Wind – Quality Issues. WTGs = Prescreen + Analysis + FQC, as in the
     old sheet. The old typed-in columns (`wtgs`, `prescreen`, `analysis`, `fqc`) are kept but no

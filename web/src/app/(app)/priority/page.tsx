@@ -4,9 +4,12 @@ import { todayIST } from "@/lib/config";
 import { addDays, fmtDate } from "@/lib/domain/dates";
 import { asanaSites, prioritySites, type PrioritySite } from "@/lib/domain/pipeline";
 import { PRIORITY_STATUSES, isDone } from "@/lib/pipeline";
+import { SITE_FILTER_KEYS, filterSites, siteOptions, type SiteFilterKey, type SiteFilters } from "@/lib/priority";
 import type { SP } from "@/lib/view";
 import { Badge, Card, CardBody, CardHeader, PageHeader, Table, td, th } from "@/components/ui";
 import { DeletePrioritySite, PrioritySiteForm } from "@/components/entry/forms";
+import { AutoSubmitForm } from "@/components/auto-submit";
+import { MultiSelect } from "@/components/multi-select";
 
 export const dynamic = "force-dynamic";
 
@@ -19,14 +22,48 @@ function matchNote(s: PrioritySite) {
   return null;
 }
 
+const LABEL: Record<SiteFilterKey, string> = { status: "Status", customer: "Customer", by: "Requested by", sla: "SLA" };
+const ETD = { overdue: "Overdue", soon: "Due in 2 days", none: "No ETD" } as const;
+const ASANA = { wtgs: "Has WTGs in Asana", none: "No open WTGs", pick: "Asana site to pick" } as const;
+const box = "h-9 w-full rounded-lg border border-line-strong bg-surface px-2 text-[13px] text-ink";
+
+function readFilters(sp: SP): SiteFilters {
+  const many = (k: string) => {
+    const v = sp[k];
+    return (Array.isArray(v) ? v : typeof v === "string" ? [v] : []).filter(Boolean);
+  };
+  const one = <T extends string>(k: string, ok: readonly T[]) => (typeof sp[k] === "string" && ok.includes(sp[k] as T) ? (sp[k] as T) : undefined);
+  const f: SiteFilters = { etd: one("etd", Object.keys(ETD) as (keyof typeof ETD)[]), asana: one("asana", Object.keys(ASANA) as (keyof typeof ASANA)[]), q: typeof sp.q === "string" && sp.q.trim() ? sp.q.trim() : undefined };
+  for (const k of SITE_FILTER_KEYS) if (many(k).length) f[k] = many(k);
+  return f;
+}
+
+/** The query string for these filters (+ changes); undefined removes a key. */
+function href(f: SiteFilters, change: Record<string, string | string[] | undefined> = {}) {
+  const p = new URLSearchParams();
+  const all: Record<string, string | string[] | undefined> = { ...f, ...change };
+  for (const [k, v] of Object.entries(all)) for (const x of Array.isArray(v) ? v : v ? [v] : []) p.append(k, x);
+  const q = p.toString();
+  return `/priority${q ? `?${q}` : ""}`;
+}
+
 export default async function Priority({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await currentUser();
   const edit = can(user, "lead");
   const sp = await searchParams;
   const today = todayIST();
   const [sites, names] = await Promise.all([prioritySites(), edit ? asanaSites() : Promise.resolve([])]);
-  const editing = edit && typeof sp.site === "string" ? sites.find((s) => s.id === sp.site) : undefined;
+  const editing = edit && typeof sp.edit === "string" ? sites.find((s) => s.id === sp.edit) : undefined;
   const open = sites.filter((s) => !isDone(s.status));
+  const f = readFilters(sp);
+  const shown = filterSites(sites, f, today, isDone);
+  const filtered = SITE_FILTER_KEYS.some((k) => f[k]?.length) || Boolean(f.etd || f.asana || f.q);
+  const chips: { label: string; to: string }[] = [
+    ...SITE_FILTER_KEYS.flatMap((k) => (f[k] ?? []).map((v) => ({ label: `${LABEL[k]}: ${siteOptions(sites, f, k, today, isDone).find((o) => o.value === v)?.label ?? v}`, to: href(f, { [k]: f[k]!.filter((x) => x !== v) }) }))),
+    ...(f.etd ? [{ label: `ETD: ${ETD[f.etd]}`, to: href(f, { etd: undefined }) }] : []),
+    ...(f.asana ? [{ label: ASANA[f.asana], to: href(f, { asana: undefined }) }] : []),
+    ...(f.q ? [{ label: `Search: ${f.q}`, to: href(f, { q: undefined }) }] : []),
+  ];
   const n = (v: number, m: PrioritySite["live"]["match"]) => (m === "ambiguous" ? "?" : String(v));
 
   return (
@@ -34,24 +71,63 @@ export default async function Priority({ searchParams }: { searchParams: Promise
       <PageHeader
         title="Priority sites"
         subtitle={`${open.length} open · sites the Ops coordinators asked to fast-track. WTG counts are read live from Asana; the list is kept here (it replaces the Priority tab of the Inventory sheet).`}
+        actions={edit ? <a href="#edit" className="inline-flex h-9 items-center rounded-lg bg-accent px-3 text-[13px] font-medium text-accent-ink">+ Add site</a> : null}
       />
       <div className="grid gap-4">
-        {edit && (
-          <Card id="edit">
-            <CardHeader
-              title={editing ? `Edit · ${editing.site}` : "Add a priority site"}
-              actions={editing ? <Link href="/priority#edit" className="text-[13px] text-accent hover:underline">+ Add a new site instead</Link> : null}
-            />
-            <CardBody>
-              <PrioritySiteForm
-                key={editing?.id ?? "new"}
-                statuses={PRIORITY_STATUSES}
-                asanaSites={names}
-                value={editing ? { id: editing.id, site: editing.site, customer: editing.customer, requestedBy: editing.requestedBy, sla: editing.sla, status: editing.status, comments: editing.comments, etd: editing.etd, asanaSite: editing.asanaSite } : undefined}
-              />
-            </CardBody>
-          </Card>
-        )}
+        <Card>
+          <CardBody>
+            <AutoSubmitForm action="/priority" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
+              {SITE_FILTER_KEYS.map((k) => (
+                <div key={k} className="min-w-0">
+                  <label htmlFor={`pf-${k}`} className="mb-0.5 block text-[11.5px] font-medium text-ink-2">{LABEL[k]}</label>
+                  <MultiSelect
+                    key={`${k}=${(f[k] ?? []).join("|")}`}
+                    id={`pf-${k}`}
+                    name={k}
+                    options={siteOptions(sites, f, k, today, isDone).map((o) => ({ value: o.value, label: `${o.label} (${o.n})` }))}
+                    selected={f[k] ?? []}
+                  />
+                </div>
+              ))}
+              <div className="min-w-0">
+                <label htmlFor="pf-etd" className="mb-0.5 block text-[11.5px] font-medium text-ink-2">ETD</label>
+                <select key={`etd=${f.etd ?? ""}`} id="pf-etd" name="etd" defaultValue={f.etd ?? ""} className={box}>
+                  <option value="">Any</option>
+                  {Object.entries(ETD).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+              </div>
+              <div className="min-w-0">
+                <label htmlFor="pf-asana" className="mb-0.5 block text-[11.5px] font-medium text-ink-2">Asana</label>
+                <select key={`asana=${f.asana ?? ""}`} id="pf-asana" name="asana" defaultValue={f.asana ?? ""} className={box}>
+                  <option value="">Any</option>
+                  {Object.entries(ASANA).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+              </div>
+              <div className="min-w-0 sm:col-span-2">
+                <label htmlFor="pf-q" className="mb-0.5 block text-[11.5px] font-medium text-ink-2">Search site, customer, comments</label>
+                <div className="flex gap-2">
+                  <input key={`q=${f.q ?? ""}`} id="pf-q" name="q" type="search" defaultValue={f.q ?? ""} placeholder="e.g. Babra" className={box} />
+                  <button className="h-9 shrink-0 rounded-lg bg-accent px-3 text-[13px] font-medium text-accent-ink">Apply</button>
+                </div>
+              </div>
+            </AutoSubmitForm>
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[12.5px]">
+              <span className="text-ink-2">
+                Showing <strong className="text-ink">{shown.length}</strong> of {sites.length}
+              </span>
+              {chips.map((c) => (
+                <Link key={c.label} href={c.to} className="inline-flex items-center gap-1 rounded-full border border-line-strong bg-surface-2 px-2 py-0.5 text-ink hover:bg-surface" aria-label={`Remove filter ${c.label}`}>
+                  {c.label} <span aria-hidden>×</span>
+                </Link>
+              ))}
+              {filtered && <Link href="/priority" className="ml-1 text-accent hover:underline">Clear all</Link>}
+              <span className="ml-auto flex gap-1.5">
+                <Link href={href({ etd: "overdue" })} className="rounded-full border border-critical/50 px-2 py-0.5 text-ink hover:bg-critical-soft">Overdue</Link>
+                <Link href={href({ status: siteOptions(sites, {}, "status", today, isDone).filter((o) => !isDone(o.label)).map((o) => o.value) })} className="rounded-full border border-line-strong px-2 py-0.5 text-ink hover:bg-surface-2">Open only</Link>
+              </span>
+            </div>
+          </CardBody>
+        </Card>
 
         <Card>
           <CardHeader title="Sites" subtitle="Prescreen, Analysis and FQC = WTGs in those sections of the Wind Analysis Pipeline · QI = open tasks on Wind – Quality Issues · WTGs = Prescreen + Analysis + FQC" />
@@ -64,7 +140,7 @@ export default async function Priority({ searchParams }: { searchParams: Promise
               </tr>
             </thead>
             <tbody>
-              {sites.map((s) => {
+              {shown.map((s) => {
                 const note = matchNote(s);
                 const late = !isDone(s.status) && s.etd && s.etd < today;
                 const soon = !isDone(s.status) && s.etd && !late && s.etd <= addDays(today, 2);
@@ -89,17 +165,34 @@ export default async function Priority({ searchParams }: { searchParams: Promise
                     <td className={td}><Badge tone={isDone(s.status) ? "good" : /hold/i.test(s.status) ? "warning" : "neutral"}>{s.status || "—"}</Badge></td>
                     {edit && (
                       <td className={`${td} whitespace-nowrap`}>
-                        <Link href={`/priority?site=${encodeURIComponent(s.id)}#edit`} className="mr-1 text-[13px] text-accent hover:underline">Edit</Link>
+                        <Link href={`${href(f, { edit: s.id })}#edit`} className="mr-1 text-[13px] text-accent hover:underline">Edit</Link>
                         <DeletePrioritySite id={s.id} site={s.site} />
                       </td>
                     )}
                   </tr>
                 );
               })}
-              {sites.length === 0 && <tr><td className={td} colSpan={12}>No priority sites yet.</td></tr>}
+              {shown.length === 0 && <tr><td className={td} colSpan={12}>{sites.length === 0 ? "No priority sites yet." : "No sites match these filters."}</td></tr>}
             </tbody>
           </Table>
         </Card>
+        {edit && (
+          <Card id="edit">
+            <CardHeader
+              title={editing ? `Edit · ${editing.site}` : "Add a priority site"}
+              actions={editing ? <Link href={`${href(f)}#edit`} className="text-[13px] text-accent hover:underline">+ Add a new site instead</Link> : null}
+            />
+            <CardBody>
+              <PrioritySiteForm
+                key={editing?.id ?? "new"}
+                statuses={PRIORITY_STATUSES}
+                asanaSites={names}
+                value={editing ? { id: editing.id, site: editing.site, customer: editing.customer, requestedBy: editing.requestedBy, sla: editing.sla, status: editing.status, comments: editing.comments, etd: editing.etd, asanaSite: editing.asanaSite } : undefined}
+              />
+            </CardBody>
+          </Card>
+        )}
+
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PIPELINE_TRACKERS, QUALITY_TRACKERS, TRACKERS } from "@/lib/pipeline";
-import { matchSite, siteCounts, type SiteTask } from "@/lib/priority";
+import { filterSites, matchSite, siteCounts, siteOptions, type SiteTask } from "@/lib/priority";
 
 describe("trackers", () => {
   it("splits the pipeline cards from the quality & audit panels", () => {
@@ -57,5 +57,52 @@ describe("priority sites: live counts", () => {
   it("a finished or unknown site counts zero", () => {
     expect(siteCounts("Foard City", null, tasks)).toMatchObject({ match: "none", wtgs: 0, qi: 0 });
     expect(siteCounts("Foard City", "Foard City", tasks)).toMatchObject({ match: "set", wtgs: 0 });
+  });
+});
+
+describe("priority sites: filters", () => {
+  const done = (s: string) => /^complete/i.test(s);
+  const site = (site: string, o: Partial<{ customer: string; requestedBy: string; sla: string; status: string; comments: string; etd: string | null; match: "exact" | "none" | "ambiguous"; wtgs: number }> = {}) => ({
+    site,
+    customer: o.customer ?? "",
+    requestedBy: o.requestedBy ?? "",
+    sla: o.sla ?? "",
+    status: o.status ?? "In progress",
+    comments: o.comments ?? "",
+    etd: o.etd ?? null,
+    live: { asanaSite: o.match === "exact" ? site : null, match: o.match ?? "exact", wtgs: o.wtgs ?? 0 },
+  });
+  const rows = [
+    site("Ostro Kutch", { customer: "Vestas", status: "In-progress", etd: "2026-11-19", wtgs: 7, sla: "Within SLA" }),
+    site("Engie Tattapparai", { customer: "Vestas", status: "On hold", etd: "2026-11-24", match: "none" }),
+    site("Santa Cruz", { customer: "GE", match: "ambiguous", comments: "pilot reshoot" }),
+    site("Foard City", { customer: "GE", status: "Complete", etd: "2026-11-15", match: "none", sla: "--" }),
+  ];
+  const today = "2026-11-23";
+  const names = (f: object) => filterSites(rows, f, today, done).map((s) => s.site);
+
+  it("multi-select fields treat spellings alike and match any picked value", () => {
+    expect(names({ status: ["inprogress"] })).toEqual(["Ostro Kutch", "Santa Cruz"]); // "In-progress" and "In progress"
+    expect(names({ customer: ["ge", "vestas"], status: ["onhold", "complete"] })).toEqual(["Engie Tattapparai", "Foard City"]);
+    expect(names({ sla: ["_none"] })).toEqual(["Engie Tattapparai", "Santa Cruz", "Foard City"]); // "" and "--" are not set
+  });
+
+  it("filters by ETD, Asana state and search", () => {
+    expect(names({ etd: "overdue" })).toEqual(["Ostro Kutch"]); // Foard City is complete
+    expect(names({ etd: "soon" })).toEqual(["Engie Tattapparai"]);
+    expect(names({ etd: "none" })).toEqual(["Santa Cruz"]);
+    expect(names({ asana: "wtgs" })).toEqual(["Ostro Kutch"]);
+    expect(names({ asana: "none" })).toEqual(["Engie Tattapparai", "Foard City"]);
+    expect(names({ asana: "pick" })).toEqual(["Santa Cruz"]);
+    expect(names({ q: "RESHOOT" })).toEqual(["Santa Cruz"]);
+  });
+
+  it("offers each field's values with counts under the other filters", () => {
+    expect(siteOptions(rows, { customer: ["vestas"] }, "status", today, done)).toEqual([
+      { value: "inprogress", label: "In-progress", n: 1 },
+      { value: "onhold", label: "On hold", n: 1 },
+    ]);
+    // the field's own filter does not narrow its options
+    expect(siteOptions(rows, { customer: ["vestas"] }, "customer", today, done).map((o) => [o.label, o.n])).toEqual([["GE", 2], ["Vestas", 2]]);
   });
 });

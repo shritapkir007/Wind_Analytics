@@ -115,20 +115,33 @@ test("priority sites are kept in the app while it reads the sheets; open ones sh
   const name = `E2E Ridge ${Date.now().toString(36)}`;
   await page.goto("/priority");
   await expect(page.getByRole("heading", { name: "Priority sites" })).toBeVisible();
-  await page.getByLabel("Site", { exact: true }).fill(name);
-  await page.getByLabel("Customer", { exact: true }).fill("Vestas");
-  await page.getByLabel("Requested by (Ops)", { exact: true }).fill("Daniel");
+  await page.locator("#edit").getByLabel("Site", { exact: true }).fill(name);
+  await page.locator("#edit").getByLabel("Customer", { exact: true }).fill("Vestas");
+  await page.locator("#edit").getByLabel("Requested by (Ops)", { exact: true }).fill("Daniel");
   await page.getByRole("button", { name: "Add priority site" }).click();
   await expect(page.getByText(`${name} saved`)).toBeVisible();
   const row = page.getByRole("row", { name: new RegExp(name) });
   await expect(row).toContainText("No open WTGs in Asana");
+  // filters: search, a multi-select and a chip that removes it
+  await page.getByLabel("Search site, customer, comments").fill(name);
+  await page.getByLabel("Search site, customer, comments").press("Enter");
+  await expect(page.getByText(/Showing 1 of \d+/)).toBeVisible();
+  await page.goto(`/priority?q=${encodeURIComponent(name)}&asana=wtgs`);
+  await expect(page.getByText("No sites match these filters.")).toBeVisible();
+  await page.getByRole("link", { name: "Remove filter Has WTGs in Asana" }).click();
+  await expect(page.getByRole("row", { name: new RegExp(name) })).toBeVisible();
+  await page.locator("#pf-status").click();
+  await page.getByRole("checkbox", { name: /Not started/ }).check();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page).toHaveURL(/status=notstarted/);
+  await expect(page.getByRole("row", { name: new RegExp(name) })).toBeVisible();
   await page.goto("/dashboard");
   await expect(page.getByText(name)).toBeVisible();
   // complete it: it leaves the dashboard
   await page.goto("/priority");
   await page.getByRole("row", { name: new RegExp(name) }).getByRole("link", { name: "Edit" }).click();
   await expect(page.getByRole("heading", { name: `Edit · ${name}` })).toBeVisible();
-  await page.getByLabel("Status", { exact: true }).selectOption("Complete");
+  await page.locator("#edit").getByLabel("Status", { exact: true }).selectOption("Complete");
   await page.getByRole("button", { name: "Save site" }).click();
   await expect(page.getByText(`${name} saved`)).toBeVisible();
   await page.goto("/dashboard");
