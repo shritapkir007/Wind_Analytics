@@ -34,6 +34,7 @@ const inWork = (r: ExplorerRow) => IN_WORK_SECTIONS.includes(r.section.trim());
 const late = (r: ExplorerRow, today: string) => Boolean(r.dueOn && r.dueOn < today);
 
 export const NOT_SET = "(not set)";
+export const ANALYSIS_SECTION = "Analysis";
 const val = (r: ExplorerRow, k: FilterKey) => (r[FILTER_FIELDS[k]] as string | null) ?? NOT_SET;
 
 function matches(r: ExplorerRow, f: ExplorerFilters, today: string, skip?: FilterKey): boolean {
@@ -86,7 +87,9 @@ export function exploreRows(all: ExplorerRow[], f: ExplorerFilters, today: strin
       client: countBy(rows, "client"),
       region: countBy(rows, "region"),
       type: countBy(rows, "type"),
-      team: countBy(rows, "team"),
+      // The analysis team is the team doing the Analysis step: counted on tasks in Analysis only
+      // (the field stays set after a task moves on to FQC), so the teams add up to Analysis.
+      team: countBy(rows.filter((r) => r.section.trim() === ANALYSIS_SECTION), "team"),
       country: countBy(rows, "country"),
       hold: countBy(rows.filter((r) => r.holdReason), "hold"),
     },

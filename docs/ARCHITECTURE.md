@@ -159,6 +159,12 @@ Every KPI is a SQL view over these tables, so each number can be traced to rows
      `src/lib/sync/run.ts`, called with `after()` from `src/app/(app)/layout.tsx`). A Postgres
      advisory lock makes many pages opened at once start only one sync. Runs show as trigger
      `auto · page opened`. On by default on Vercel; `AUTO_SYNC=0` turns it off.
+     While it runs, the header shows *Syncing…* and the open page polls (`getSyncState`) and refreshes
+     itself when the new data is in. *Sync now* pressed during a running sync waits for it and then
+     refreshes, instead of refusing (decision 4 Dec). A run still marked running after
+     `RUN_LIMIT_MIN` (6) minutes was cut off by Vercel's 300 s function limit and no longer blocks a
+     new sync; the next page open marks it *Interrupted*. `SYNC_TEST_DELAY_MS` (ignored on Vercel)
+     slows a sync down for tests.
   2. **External scheduler** (cron-job.org) calling `POST /api/sync?mode=quick` every 15 minutes and
      `POST /api/sync?mode=full` at 02:00 IST, with header `Authorization: Bearer <CRON_SECRET>`
      (`CRON_SECRET` is a Vercel environment variable). This keeps data fresh when nobody has the
@@ -563,7 +569,9 @@ active work). *Not in active work* stays a single choice (not counted / counted 
 The explorer opens on the **Wind Analysis Pipeline** board (decision 3 Dec): with no Board in the URL
 and no Tracker, Board = pipeline. A Tracker link (Dashboard cards, e.g. External Quality Issues or the
 holding queues) opens on every board, since those tasks live on other boards. Unticking the board or
-removing its chip writes `board=all`. The *Quality issues* KPI counts the QI board with every filter
+removing its chip writes `board=all`. *By analysis team* counts tasks in the **Analysis** section only (decision 4 Dec): the
+Analysis Team field stays set after a task moves to FQC, so counting every section made Zeitview +
+Accurance exceed the Analysis count. Clicking a team filters Section = Analysis too. The *Quality issues* KPI counts the QI board with every filter
 but Board.
 Statuses picked by hand are shown even when they are not in active work, so picking *Quality Issue*
 lists those tasks without changing the *Not in active work* switch. KPIs, click-to-filter breakdowns, and a sortable task table

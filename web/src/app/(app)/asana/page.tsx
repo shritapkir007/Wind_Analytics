@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AlertTriangle, ExternalLink, X } from "lucide-react";
 import { todayIST } from "@/lib/config";
-import { explore, FILTER_FIELDS, NOT_SET, type Count, type ExplorerFilters, type FilterKey } from "@/lib/domain/asana-explorer";
+import { ANALYSIS_SECTION, explore, FILTER_FIELDS, NOT_SET, type Count, type ExplorerFilters, type FilterKey } from "@/lib/domain/asana-explorer";
 import { BOARDS, COUNTED_STATUSES } from "@/lib/asana/boards";
 import { TRACKER } from "@/lib/pipeline";
 import { fmtDate } from "@/lib/domain/dates";
@@ -71,12 +71,12 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
     .map((o) => ({ value: o.key, label: `${statusLabel(o.key)} (${o.n.toLocaleString("en-IN")})`, group: isCounted(o.key) ? "Active work (counted)" : "Not in active work" }));
 
   // Shows every value; past about 10 rows the list scrolls inside the card.
-  const Breakdown = ({ title, k, items, max = 10 }: { title: string; k: FilterKey; items: Count[]; max?: number }) => {
+  const Breakdown = ({ title, k, items, max = 10, note, also }: { title: string; k: FilterKey; items: Count[]; max?: number; note?: string; also?: Partial<Record<string, string[]>> }) => {
     const peak = Math.max(1, ...items.map((i) => i.n));
     const scrolls = items.length > max;
     return (
       <Card>
-        <CardHeader title={title} subtitle={scrolls ? `Click a row to filter · ${items.length} values, scroll the list` : "Click a row to filter"} />
+        <CardHeader title={title} subtitle={`${note ? `${note} · ` : ""}${scrolls ? `Click a row to filter · ${items.length} values, scroll the list` : "Click a row to filter"}`} />
         <CardBody>
           {items.length === 0 ? (
             <p className="text-[13px] text-muted">—</p>
@@ -84,7 +84,7 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
             <ul className={`flex flex-col gap-1.5 ${scrolls ? "max-h-[22rem] overflow-y-auto overscroll-contain pr-1.5 [scrollbar-width:thin]" : ""}`} tabIndex={scrolls ? 0 : undefined} aria-label={scrolls ? `${title}, ${items.length} values, scrollable` : undefined}>
               {items.map((i) => (
                 <li key={i.key}>
-                  <Link href={href({ [k]: i.key })} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 rounded-md px-1 py-0.5 hover:bg-surface-2" title={`Filter ${LABEL[k]} = ${show(k, i.key)}`}>
+                  <Link href={href({ [k]: i.key, ...also })} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 rounded-md px-1 py-0.5 hover:bg-surface-2" title={`Filter ${LABEL[k]} = ${show(k, i.key)}`}>
                     <span className="truncate text-[12.5px] text-ink group-hover:text-accent">{show(k, i.key)}</span>
                     <span className="tnum text-[12.5px] font-semibold text-ink">{i.n.toLocaleString("en-IN")}</span>
                     <span className="col-span-2 block h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
@@ -218,7 +218,7 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
             <Breakdown title="By client" k="client" items={x.by.client} />
             <Breakdown title="By region" k="region" items={x.by.region} />
             <Breakdown title="By inspection type" k="type" items={x.by.type} />
-            <Breakdown title="By analysis team" k="team" items={x.by.team} />
+            <Breakdown title="By analysis team" k="team" items={x.by.team} note="Tasks in Analysis only" also={{ section: [ANALYSIS_SECTION] }} />
             <Breakdown title="By hold reason" k="hold" items={x.by.hold} />
           </div>
 

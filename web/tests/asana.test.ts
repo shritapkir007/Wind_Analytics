@@ -233,6 +233,18 @@ describe("Asana explorer", async () => {
     expect(exploreRows(all, { team: ["Zeitview"], hold: ["Reshoot", "(not set)"] }, today).total).toBe(3);
   });
 
+  it("By analysis team counts tasks in Analysis only, so the teams add up to the Analysis section", () => {
+    const row = (section: string, analysisTeam: string) => ({ board: "pipeline", gid: String(Math.random()), name: "x", section, tracker: "ext", stage: "zv_analysis", inspectionType: "Blade External", client: "GE", region: "NORAM", country: "US", analysisTeam, site: "S", wtg: "W", status: "In Progress", holdReason: null, qiStatus: null, dueOn: null, createdOn: "2026-11-01", syncedAt: "" });
+    const all = [...Array(120).fill(0).map(() => row("Analysis", "Zeitview")), ...Array(60).fill(0).map(() => row("Analysis", "Accurance")), ...Array(66).fill(0).map(() => row("FQC", "Zeitview")), ...Array(63).fill(0).map(() => row("FQC", "Accurance")), ...Array(3).fill(0).map(() => row("Prescreen", "Zeitview"))] as never[];
+    const x = exploreRows(all, {}, "2026-12-04");
+    expect(x.total).toBe(312);
+    expect(x.by.section.find((c) => c.key === "Analysis")!.n).toBe(180);
+    expect(x.by.team).toEqual([{ key: "Zeitview", n: 120 }, { key: "Accurance", n: 60 }]);
+    expect(x.by.team.reduce((a, c) => a + c.n, 0)).toBe(180);
+    // with only FQC picked there is no Analysis work to split
+    expect(exploreRows(all, { section: ["FQC"] }, "2026-12-04").by.team).toEqual([]);
+  });
+
   it("the Quality issues count ignores the Board filter (the explorer opens on the pipeline)", () => {
     const row = (board: string, client = "GE") => ({ board, gid: String(Math.random()), name: "x", section: board === "qi" ? "Ops - Action Needed" : "Analysis", tracker: "ext", stage: "zv_analysis", inspectionType: "Blade External", client, region: "NORAM", country: "US", analysisTeam: "Zeitview", site: "S", wtg: "W", status: "In Progress", holdReason: null, qiStatus: null, dueOn: null, createdOn: "2026-11-01", syncedAt: "" });
     const all = [row("pipeline"), row("pipeline"), row("qi"), row("qi", "Vestas")] as never[];

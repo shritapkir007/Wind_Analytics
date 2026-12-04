@@ -2,18 +2,39 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { Check, Loader2, RefreshCw } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { acknowledgeAlert, addUser, setUserRole, syncNow, updateSettings } from "@/app/(app)/admin-actions";
+import { getSyncState } from "@/app/(app)/sync-actions";
 import { btn, input } from "./ui";
 
 export function SyncButtons({ allowed }: { allowed: boolean }) {
+  const router = useRouter();
   const [pending, start] = useTransition();
-  const [msg, setMsg] = useState<{ tone: "good" | "critical" | "warning"; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ tone: "good" | "critical" | "warning" | "muted"; text: string } | null>(null);
   const go = (mode: "quick" | "full") =>
     start(async () => {
       setMsg(null);
       try {
-        const r = await syncNow(mode);
-        setMsg({ tone: r.status === "success" ? "good" : r.status === "partial" ? "warning" : "critical", text: r.status === "success" ? `Sync complete · ${r.issues} data-quality notes` : r.status === "skipped" ? "A sync is already running" : `Sync ${r.status}: ${r.error ?? ""}` });
+        let r = await syncNow(mode);
+        if (r.status === "skipped") {
+          // Another sync (often the one started when the page was opened) is running: wait for it
+          // instead of refusing; if it was cut off, run this one.
+          const before = await getSyncState();
+          setMsg({ tone: "muted", text: `A sync started ${before.running?.trigger === "auto" ? "when the page was opened" : `by ${before.running?.triggeredBy ?? "someone"}`} is running — waiting for it to finish…` });
+          const until = Date.now() + 7 * 60_000;
+          let s = before;
+          while (s.running && Date.now() < until) {
+            await new Promise((ok) => setTimeout(ok, 4000));
+            s = await getSyncState();
+          }
+          if (s.lastGoodId !== before.lastGoodId) {
+            setMsg({ tone: "good", text: "Sync complete" });
+            router.refresh();
+            return;
+          }
+          r = await syncNow(mode);
+        }
+        setMsg({ tone: r.status === "success" ? "good" : r.status === "partial" ? "warning" : "critical", text: r.status === "success" ? `Sync complete · ${r.issues} data-quality notes` : r.status === "skipped" ? "Another sync is still running — try again in a few minutes" : `Sync ${r.status}: ${r.error ?? ""}` });
       } catch (e) {
         setMsg({ tone: "critical", text: (e as Error).message });
       }
@@ -28,7 +49,7 @@ export function SyncButtons({ allowed }: { allowed: boolean }) {
         Full sync + reconciliation
       </button>
       {msg && (
-        <span role="status" className={`text-[12.5px] ${msg.tone === "good" ? "text-good" : msg.tone === "warning" ? "text-ink" : "text-critical"}`}>
+        <span role="status" className={`text-[12.5px] ${msg.tone === "good" ? "text-good" : msg.tone === "warning" ? "text-ink" : msg.tone === "muted" ? "text-ink-2" : "text-critical"}`}>
           {msg.text}
         </span>
       )}
