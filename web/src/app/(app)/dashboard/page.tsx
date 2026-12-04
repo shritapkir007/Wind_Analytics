@@ -7,7 +7,6 @@ import { loadPage } from "@/lib/page";
 import { addDays, fmtDate, fmtRange, PRESET_LABELS } from "@/lib/domain/dates";
 import { dayStatus, deliverySummary, headcount, latestOutputDay, outputSummary, submissionsInScope, teamPerformance, teamTotals, upcomingLeave } from "@/lib/domain/metrics";
 import { asanaPanelsView, pipelineView, prioritySites } from "@/lib/domain/pipeline";
-import { getPipelineSource } from "@/lib/domain/settings";
 import { defectsView } from "@/lib/domain/defects";
 import { DefectsCard } from "@/components/defects-card";
 import { canApproveFor, getDataMode, whoAmI } from "@/lib/entry/store";
@@ -37,9 +36,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const day = v.from === v.to ? v.to : today;
   const personName = v.employee ? ds.emp.get(v.employee)?.name : undefined;
   const db = await getDb();
-  const source = await getPipelineSource();
   const [pipeline, panels, defects, sites, openAlerts] = await Promise.all([
-    pipelineView(today, 60, source),
+    pipelineView(today, 60),
     asanaPanelsView(today),
     defectsView(period, personName),
     prioritySites(),
@@ -130,18 +128,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       {/* ---------------- pipeline ---------------- */}
       <SectionTitle
-        aside={
-          source === "asana" ? (
-            <Link href="/data-sources#asana" className="text-accent hover:underline">Live from Asana</Link>
-          ) : (
-            <Link href="/inventory#pipeline" className="text-accent hover:underline">{mode === "app" ? "Update counts" : "How it's counted"}</Link>
-          )
-        }
+        aside={<Link href="/data-sources#asana" className="text-accent hover:underline">Live from Asana</Link>}
       >
         Inventory pipeline
       </SectionTitle>
       {pipeline.every((p) => !p.asOf) ? (
-        <Empty title="No pipeline counts yet">{mode === "app" ? "Leads record the daily count per tracker on the Inventory page." : "Counts are read from the Wind-Inventory Count sheet on every sync."}</Empty>
+        <Empty title="No pipeline counts yet">Counts are read from Asana on every sync (ASANA_TOKEN in Vercel).</Empty>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {GROUPS.flatMap((g) => pipeline.filter((p) => p.tracker.group === g)).map((v) => (
@@ -168,7 +160,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {/* ---------------- priority + today's work ---------------- */}
       <div className="mt-7 grid gap-4 xl:grid-cols-5">
         <Card className="xl:col-span-2">
-          <CardHeader title={<span className="inline-flex items-center gap-2"><Flag size={16} className="text-accent" aria-hidden /> Priority sites</span>} subtitle={`${openSites.length} open · requested by Ops coordinators`} actions={<Link href="/inventory#priority" className="text-[12.5px] font-medium text-accent hover:underline">Manage</Link>} />
+          <CardHeader title={<span className="inline-flex items-center gap-2"><Flag size={16} className="text-accent" aria-hidden /> Priority sites</span>} subtitle={`${openSites.length} open · requested by Ops coordinators`} actions={<Link href="/priority" className="text-[12.5px] font-medium text-accent hover:underline">{user.role === "viewer" ? "All sites" : "Manage"}</Link>} />
           {openSites.length === 0 ? (
             <div className="p-4"><Empty title="No open priority sites" /></div>
           ) : (
@@ -181,13 +173,18 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     <span className="min-w-0">
                       <span className="block truncate text-[13.5px] font-medium text-ink">{s.site}</span>
                       <span className="block truncate text-[12px] text-ink-2">
-                        {[s.customer, s.wtgs != null ? `${s.wtgs} WTGs` : null, s.requestedBy && `for ${s.requestedBy}`, s.sla && `SLA ${s.sla}`].filter(Boolean).join(" · ")}
+                        {[s.customer, s.live.match === "ambiguous" ? null : `${s.live.wtgs} WTGs`, s.requestedBy && `for ${s.requestedBy}`, s.sla && `SLA ${s.sla}`].filter(Boolean).join(" · ")}
                       </span>
-                      {(s.prescreen || s.analysis || s.fqc) && (
+                      {s.live.match === "ambiguous" ? (
+                        <span className="mt-1 block text-[11.5px] text-warning">Several Asana sites fit the name: pick one on Priority sites</span>
+                      ) : s.live.match === "none" ? (
+                        <span className="mt-1 block text-[11.5px] text-muted">No open WTGs in Asana</span>
+                      ) : (
                         <span className="tnum mt-1 flex flex-wrap gap-x-3 text-[11.5px] text-muted">
-                          {s.prescreen && <span>Prescreen {s.prescreen}</span>}
-                          {s.analysis && <span>Analysis {s.analysis}</span>}
-                          {s.fqc && <span>FQC {s.fqc}</span>}
+                          <span>Prescreen {s.live.prescreen}</span>
+                          <span>Analysis {s.live.analysis}</span>
+                          <span>FQC {s.live.fqc}</span>
+                          {s.live.qi > 0 && <span>QI {s.live.qi}</span>}
                         </span>
                       )}
                     </span>

@@ -84,24 +84,6 @@ export async function saveProcessTargets(targets: Record<string, string>, by: st
     .onConflictDoUpdate({ target: schema.settings.key, set: { value, updatedBy: by, updatedAt: nowIso() } });
 }
 
-export type PipelineSource = "sheet" | "asana";
-
-/** Where the dashboard's pipeline cards come from (decision 2 Dec: parallel run first, then Asana). */
-export async function getPipelineSource(): Promise<PipelineSource> {
-  const db = await getDb();
-  const [row] = await db.select().from(schema.settings).where(eq(schema.settings.key, "pipelineSource"));
-  return (row?.value as { source?: PipelineSource } | undefined)?.source === "asana" ? "asana" : "sheet";
-}
-
-export async function savePipelineSource(source: PipelineSource, by: string) {
-  const db = await getDb();
-  const value = { source };
-  await db
-    .insert(schema.settings)
-    .values({ key: "pipelineSource", value, updatedBy: by, updatedAt: nowIso() })
-    .onConflictDoUpdate({ target: schema.settings.key, set: { value, updatedBy: by, updatedAt: nowIso() } });
-}
-
 export async function saveSettings(next: AppSettings, by: string) {
   const db = await getDb();
   await db

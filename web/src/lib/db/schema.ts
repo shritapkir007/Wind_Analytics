@@ -282,7 +282,7 @@ export const auditEvents = pgTable(
   (t) => [index("audit_entity_idx").on(t.entity, t.entityId)],
 );
 
-// ---------- Wind inventory pipeline (Wind-Inventory Count sheet, or entered in the app) ----------
+// ---------- Wind inventory pipeline: counts from the old Wind-Inventory Count sheet (history only, no longer read) ----------
 
 /** WTGs (or QIs / items) in each stage of each tracker, as counted on a day. */
 export const pipelineCounts = pgTable(
@@ -299,7 +299,11 @@ export const pipelineCounts = pgTable(
   (t) => [primaryKey({ columns: [t.tracker, t.stage, t.date] }), index("pipeline_date_idx").on(t.date)],
 );
 
-/** Customer sites the Ops coordinators asked to prioritise ("Priority" tab). */
+/**
+ * Customer sites the Ops coordinators asked to prioritise. Kept in the app by leads (decision 4 Dec;
+ * first copied from the "Priority" tab of the old Inventory sheet). The WTG counts per stage are
+ * read live from Asana; prescreen / analysis / fqc / wtgs are the old typed-in values.
+ */
 export const prioritySites = pgTable("priority_sites", {
   id: text("id").primaryKey(),
   site: text("site").notNull(),
@@ -313,6 +317,8 @@ export const prioritySites = pgTable("priority_sites", {
   status: text("status").notNull().default(""),
   comments: text("comments").notNull().default(""),
   etd: d("etd"),
+  /** The Asana "Site" this priority site is (null = matched by name). */
+  asanaSite: text("asana_site"),
   sortOrder: integer("sort_order").notNull().default(0),
   updatedBy: text("updated_by"),
   updatedAt: ts("updated_at"),

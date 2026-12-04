@@ -436,6 +436,7 @@ regenerates the calendar and refreshes alerts.
 | Leave / WFH / working-day request | the person, or their lead | My workspace → Approvals | `leave_requests` (Pending → Approved / Declined / Cancelled) |
 | Overtime | the person, or their lead | My workspace → Approvals | `overtime_entries.status` (only Approved counts) |
 | Inventory per stream | lead+ | Inventory | `delivery_daily` (`delivered_manual` false = calculated from FQC output) |
+| Priority sites (in every mode, see §16) | lead+ | Priority sites | `priority_sites` |
 | Roster | manager+ | People & Teams | `employees` (`week_off`, `work_location`, `joined_on`, `left_on`) |
 | Manual attendance mark | lead+ for their team | Attendance | `attendance_overrides` |
 | Holidays, targets | admin | Settings | `holidays`, `targets` |
@@ -457,10 +458,13 @@ hero (date, people today, productivity, latest output day, approvals/alerts), **
 pipeline** (one card per Asana tracker: total, change since the previous count, 60-day trend,
 every stage), priority sites, work logged per process (never added across processes),
 attendance + upcoming leave, productivity by team + top performers, deliveries and alerts.
-The sidebar shows Dashboard, My workspace, Approvals, Inventory, Reports, Alerts, Settings;
-the detailed pages sit under "More".
+The sidebar shows Dashboard, Asana explorer, Priority sites, My workspace, Approvals, Inventory,
+Reports, Alerts, Settings; the detailed pages sit under "More".
 
-**Source: "Wind-Inventory Count – 2026"** (`1Xad0Er1…`, env `SHEET_INVENTORY_ID` overrides the
+> **4 Dec 2026: the Inventory sheet is no longer read** (see §16). The rest of this section describes
+> how the sheet was read until then; its counts stay in `pipeline_counts` as history.
+
+**Former source: "Wind-Inventory Count – 2026"** (`1Xad0Er1…`, env `SHEET_INVENTORY_ID` overrides the
 built-in ID). Tabs read: the 7 tracker tabs and `Priority` (Summary, Headcount, Log-In and
 Asana Sections are not read: the dashboard recomputes them, and the app logs who changed what).
 
@@ -482,9 +486,8 @@ it, zeros included (a genuinely empty pipeline); on other days only trackers wit
 Saturday when only Skyspecs was filled). Counts carry forward until the next count. The Priority tab's
 closing "Total" row is not a site. Verified: on 1 Dec the app's totals equal the Summary tab for every
 tracker (External differs only by Nordex, see above).
-Tables: `pipeline_counts (tracker, stage, date)`, `priority_sites`. In-app mode: leads record the
-day's counts on **Inventory** (prefilled with the last count) and manage priority sites; START FRESH
-keeps both (they are a running state, not history from the other sheets).
+Tables: `pipeline_counts (tracker, stage, date)` (history only since 4 Dec), `priority_sites`
+(kept in the app since 4 Dec). The in-app daily count form on **Inventory** was removed on 4 Dec.
 
 ### Database connections on Vercel (fixed 1 Dec 2026)
 Supabase's session pooler (port 5432) allows `pool_size` = 15 client connections in total. Vercel
@@ -515,30 +518,29 @@ wins). Rules live in `web/src/lib/asana/boards.ts`:
 | Accurance Missed *(new panel)* | Accurance_Missed_Defect_Tracker_2026 | Yet_To_Be_Reviewed |
 
 Tasks in sections no rule covers are stored as `_unsorted` (and pipeline/QI tasks of other inspection
-types as diagnostics) so they show in the comparison instead of disappearing.
+types as diagnostics) so they show on Data Sources instead of disappearing.
 
 **Only tasks in active work are counted** (decision 3 Dec 2026). In Prescreen, Analysis and FQC of
 the Wind Analysis Pipeline a task counts in its stage only when its *Subtask Status - Wind* is
 **Priority, In Progress or Not Started** (or not set). Any other status — On Hold, Quality Issue,
 Quality Issue RESOLVED, Review Completed, Complete — means the WTG is with Ops / Engineering or not
 being worked, so it is stored in the `_raised` diagnostic stage instead: not in any total, shown on
-each Dashboard card as "+N not in active work, not counted" (linking to them) and as its own row in
-the Asana-vs-sheet comparison. The holding queues are not affected (their Pending Upload tasks are
+each Dashboard card as "+N not in active work, not counted" (linking to them) and on the Data
+Sources Asana card. The holding queues are not affected (their Pending Upload tasks are
 "On Hold · Awaiting Data Delivery" by design: waiting for data, not raised), nor is the QI board
 (its tasks are the quality issues). The
 Asana explorer leaves these tasks out by default too, with a switch (*Not in active work*: Not
 counted / Counted too / Only these) and a card listing them by status.
 
-**Like-for-like comparison (fixed 2 Dec).** The team counts the sheet around 09:30 IST, but the app
-reads Asana all day. Each day's row keeps `count` (latest read) and `morning_count` (first read at or
-after `ASANA_MORNING_AT`, default 09:30 IST); the comparison uses the morning count and shows the latest
-alongside. Note: on the two missed-defect boards, handled tasks stay *open* in the "Reviewed" section,
+**Morning count.** Each day's row keeps `count` (latest read) and `morning_count` (first read at or
+after `ASANA_MORNING_AT`, default 09:30 IST). It was used to compare with the sheet, which the team
+counted around 09:30 IST; it is kept for reference. Note: on the two missed-defect boards, handled tasks stay *open* in the "Reviewed" section,
 so "awaiting review" is often 0 (correct, not an error).
 
-**Rollout.** Data Sources shows *Asana vs Inventory sheet* per tracker and stage. Settings key
-`pipelineSource` (admin switch on that card) chooses what the dashboard's pipeline cards show:
-`sheet` (default) or `asana`; with Asana, the sheet's history is kept for days before Asana was first
-read. A board that cannot be read keeps its previous counts and the sync is marked partial.
+**Rollout (2–4 Dec).** A parallel run compared Asana with the Inventory sheet on Data Sources, with
+an admin switch (settings key `pipelineSource`). Both were removed on 4 Dec, when Asana became the
+only source (§16). A board that cannot be read keeps its previous counts and the sync is marked
+partial.
 
 ### Missed defects by period (decision 2 Dec)
 Every task of *Master_Missed_Defect_Tracker_2026* and *Accurance_Missed_Defect_Tracker_2026* (open
@@ -554,7 +556,7 @@ breakdowns by analyst, stage, severity and type, and the list with links to Asan
 people (single-day period, otherwise today), productivity, team bars, top performers, output day,
 deliveries and missed defects (person = analyst/assignee). The pipeline and critical damages are live
 counts and do not depend on the period. A quick-access row opens Attendance, Output, People,
-Reports, Asana explorer, Tasks, Alerts (and My workspace / Approvals / Inventory in in-app mode),
+Reports, Asana explorer, Priority sites, Tasks, Alerts (and My workspace / Approvals / Inventory in in-app mode),
 carrying the same filters. Every pipeline stage links to its tasks in the explorer.
 
 **Asana explorer (`/asana`).** Open tasks of the Pipeline (all open sections), Quality Issues, both
@@ -578,3 +580,36 @@ lists those tasks without changing the *Not in active work* switch. KPIs, click-
 with CSV export and links to Asana. Each task also links to its WTG in Zeitview Insights (*Open WTG*,
 new tab): the *Core Insights Link* field (the inspection, newer tasks), else the *Insights link* field
 (the mission's share link). Only plain `https://` values are used as links. Skyspecs (3,000+ upload tasks without these fields) stays as counts.
+
+## 16. Asana only: the Inventory sheet is retired (decision 4 Dec 2026)
+
+The team filled in the Wind-Inventory Count sheet by hand from Asana, and the sheet is being removed,
+so the app reads Asana directly for everything that sheet held.
+
+* **Sync.** The sheet is no longer read (`WORKBOOKS` has three workbooks; the Inventory parser is
+  gone) and `pipeline_counts` / `priority_sites` are no longer replaced by the sync.
+* **Pipeline cards** always come from `asana_counts`. For trends, `pipeline_counts` (the sheet's old
+  counts) is used only for days before a tracker's first Asana count; a tracker Asana has never
+  counted shows no count, rather than the sheet's last value. The source switch, the
+  *Asana vs Inventory sheet* comparison and the in-app daily count form were removed. Data Sources
+  shows an **Asana** card instead: last read, today's count per tracker and stage, tasks not in
+  active work, diagnostics and links to the boards.
+* **Priority sites** (`/priority`, every data mode; leads and above edit, everyone can view). The
+  list (site, customer, requested by, SLA, status, ETD, comments) is kept in `priority_sites`. The
+  rows already copied from the sheet's Priority tab stay. The WTG counts are **live from Asana**
+  (`web/src/lib/priority.ts`), using the open tasks in `asana_tasks`:
+  * Which Asana *Site*: the one a lead picked (`asana_site`, offered from the open tasks' sites);
+    otherwise the site with the same name (ignoring case, spaces and punctuation); otherwise the
+    only Asana site that contains the name or is contained in it ("Cleanmax Babra- P-8003" →
+    "Envision- Cleanmax Babra- P-8003"). When several fit ("Santa Cruz" → II, III, IV), nothing
+    is counted and the page asks a lead to pick one. When none fits, the site has no open WTGs.
+  * Prescreen / Analysis / FQC = open tasks in those sections of the Wind Analysis Pipeline (any
+    status). QI = open tasks on Wind – Quality Issues. WTGs = Prescreen + Analysis + FQC, as in the
+    old sheet. The old typed-in columns (`wtgs`, `prescreen`, `analysis`, `fqc`) are kept but no
+    longer shown.
+* **What did not reproduce.** On 4 Dec the sheet said ZV Analysis 845 and External QI "Ops – action
+  needed" 83. Asana that evening gave ZV Analysis 753 (Zeitview, active statuses) and 759 (any
+  status), and Ops – Action Needed 22. The Ops figure equals Ops + Awaiting Recapture/Reupload +
+  Duplicate/Cancelled (22 + 49 + 12), which suggests the sheet put every QI not with Engineering
+  under Ops. No Asana view gave 845. The app keeps its rules (§14), which are documented and
+  repeatable.

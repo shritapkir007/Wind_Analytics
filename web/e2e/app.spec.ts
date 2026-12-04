@@ -12,7 +12,7 @@ async function noErrors(page: Page, path: string) {
   expect(errors, `console errors on ${path}`).toEqual([]);
 }
 
-const PAGES = ["/dashboard", "/asana", "/overview", "/attendance", "/output", "/tasks", "/employees", "/reports", "/alerts", "/data-sources", "/settings", "/search?q=a"];
+const PAGES = ["/dashboard", "/asana", "/priority", "/overview", "/attendance", "/output", "/tasks", "/employees", "/reports", "/alerts", "/data-sources", "/settings", "/search?q=a"];
 
 test.describe("pages render without errors", () => {
   for (const p of PAGES) test(p, async ({ page }) => noErrors(page, p));
@@ -97,25 +97,45 @@ test("sync endpoint rejects anonymous scheduler calls without the secret", async
 test("home opens the one-page dashboard with the inventory pipeline", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/dashboard/);
-  await expect(page.getByRole("heading", { name: "External Blade Analytics" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "ZV–Skyspecs GE Upload" })).toBeVisible();
-  await expect(page.getByText("Crookwell 2")).toBeVisible(); // open priority site from the sheet
-  await expect(page.getByText("Foard City")).toHaveCount(0); // completed sites are not shown
-});
-
-test("Asana parallel run: comparison on Data Sources and the admin switch both ways", async ({ page }) => {
-  page.on("dialog", (d) => d.accept());
-  await page.goto("/data-sources");
-  await expect(page.getByRole("heading", { name: "Asana vs Inventory sheet" })).toBeVisible();
-  await expect(page.getByText("Dashboard pipeline cards use:")).toContainText("Inventory sheet");
-  await page.getByRole("button", { name: "Switch the dashboard to Asana" }).click();
-  await expect(page.getByText("Dashboard pipeline cards use:")).toContainText("Asana (live)", { timeout: 30_000 });
-  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { name: "Inventory pipeline" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Live from Asana" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Quality & audit" })).toBeVisible();
+});
+
+test("Data Sources shows Asana as the source; the Inventory sheet is gone", async ({ page }) => {
   await page.goto("/data-sources");
-  await page.getByRole("button", { name: "Switch back to the Inventory sheet" }).click();
-  await expect(page.getByText("Dashboard pipeline cards use:")).toContainText("Inventory sheet", { timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Asana", exact: true })).toBeVisible();
+  await expect(page.getByText("Asana vs Inventory sheet")).toHaveCount(0);
+  await expect(page.getByText("Wind-Inventory Count")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Switch the dashboard/ })).toHaveCount(0);
+});
+
+test("priority sites are kept in the app while it reads the sheets; open ones show on the dashboard", async ({ page }) => {
+  page.on("dialog", (d) => d.accept());
+  const name = `E2E Ridge ${Date.now().toString(36)}`;
+  await page.goto("/priority");
+  await expect(page.getByRole("heading", { name: "Priority sites" })).toBeVisible();
+  await page.getByLabel("Site", { exact: true }).fill(name);
+  await page.getByLabel("Customer", { exact: true }).fill("Vestas");
+  await page.getByLabel("Requested by (Ops)", { exact: true }).fill("Daniel");
+  await page.getByRole("button", { name: "Add priority site" }).click();
+  await expect(page.getByText(`${name} saved`)).toBeVisible();
+  const row = page.getByRole("row", { name: new RegExp(name) });
+  await expect(row).toContainText("No open WTGs in Asana");
+  await page.goto("/dashboard");
+  await expect(page.getByText(name)).toBeVisible();
+  // complete it: it leaves the dashboard
+  await page.goto("/priority");
+  await page.getByRole("row", { name: new RegExp(name) }).getByRole("link", { name: "Edit" }).click();
+  await expect(page.getByRole("heading", { name: `Edit · ${name}` })).toBeVisible();
+  await page.getByLabel("Status", { exact: true }).selectOption("Complete");
+  await page.getByRole("button", { name: "Save site" }).click();
+  await expect(page.getByText(`${name} saved`)).toBeVisible();
+  await page.goto("/dashboard");
+  await expect(page.getByText(name)).toHaveCount(0);
+  await page.goto("/priority");
+  await page.getByRole("button", { name: `Remove ${name}` }).click();
+  await expect(page.getByRole("row", { name: new RegExp(name) })).toHaveCount(0);
 });
 
 test("dashboard filter bar drives every card and quick links keep the filters", async ({ page }) => {

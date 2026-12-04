@@ -100,38 +100,37 @@ describe("reading Asana", () => {
   });
 });
 
-describe("parallel run and switch", () => {
-  it("compares Asana with the sheet, then the dashboard can switch to Asana with sheet history kept", async () => {
+describe("Asana is the only source of the pipeline cards", () => {
+  it("shows today's Asana count with the old sheet's history before the first Asana day", async () => {
     const db = await getDb();
-    const { compareSources, pipelineView, asanaPanelsView } = await import("@/lib/domain/pipeline");
-    // sheet counted Skyspecs on 1 Dec; Asana read on 2 Dec (200 in progress, 98 issue/error from above)
+    const { asanaReadStatus, pipelineView, asanaPanelsView } = await import("@/lib/domain/pipeline");
+    // the old Inventory sheet counted Skyspecs on 30 Nov and 1 Dec; Asana read on 2 Dec (190 in progress, 98 issue/error from above)
     await db.insert(schema.pipelineCounts).values([
       { tracker: "skyspecs", stage: "yet_to_upload", date: "2026-12-01", count: 0, hash: "" },
       { tracker: "skyspecs", stage: "in_progress", date: "2026-12-01", count: 210, hash: "" },
       { tracker: "skyspecs", stage: "issue_error", date: "2026-12-01", count: 98, hash: "" },
       { tracker: "skyspecs", stage: "in_progress", date: "2026-11-30", count: 205, hash: "" },
+      // a sheet count on a day Asana was read too is ignored
+      { tracker: "skyspecs", stage: "in_progress", date: "2026-12-02", count: 999, hash: "" },
+      // a tracker Asana never counted: the sheet's last value is not shown as current
+      { tracker: "int", stage: "fqc", date: "2026-12-01", count: 28, hash: "" },
     ]);
-    await db.insert(schema.asanaCounts).values({ tracker: "zdt_dp", stage: "_unsorted", date: "2026-12-02", count: 4, capturedAt: "2026-12-02T05:00:00Z" });
+    const { eq } = await import("drizzle-orm");
+    await db.delete(schema.asanaCounts).where(eq(schema.asanaCounts.tracker, "int"));
+    await db.insert(schema.asanaCounts).values({ tracker: "pipeline", stage: "_no_inspection_type", date: "2026-12-02", count: 4, capturedAt: "2026-12-02T05:00:00Z" });
 
-    const cmp = await compareSources("2026-12-02");
-    const sky = cmp.trackers.find((t) => t.tracker.id === "skyspecs")!;
-    // compared at the morning count (200), latest (190) shown alongside
-    expect(sky).toMatchObject({ basis: "morning", asanaTotal: 298, asanaNowTotal: 288, sheetTotal: 308, sheetDate: "2026-12-01" });
-    expect(sky.rows.find((r) => r.stage === "in_progress")).toMatchObject({ asana: 200, now: 190, sheet: 210 });
-    const zdtDp = cmp.trackers.find((t) => t.tracker.id === "zdt_dp")!;
-    expect(zdtDp.rows.find((r) => r.stage === "pending_upload")).toMatchObject({ asana: 25, sheet: null }); // new from Asana
-    expect(zdtDp.rows.find((r) => r.stage === "_unsorted")).toMatchObject({ now: 4 });
-    expect(zdtDp.asanaTotal).toBe(106); // diagnostics are not added to totals
+    const views = await pipelineView("2026-12-02", 60);
+    const sky = views.find((v) => v.tracker.id === "skyspecs")!;
+    expect(sky).toMatchObject({ asOf: "2026-12-02", total: 288, prevDate: "2026-12-01", prevTotal: 308, updatedBy: "Asana" });
+    expect(sky.series.map((p) => p.date)).toEqual(["2026-11-30", "2026-12-01", "2026-12-02"]);
+    expect(sky.stages.some((s) => s.id.startsWith("_"))).toBe(false);
+    expect(views.find((v) => v.tracker.id === "int")).toMatchObject({ asOf: null, total: 0 });
 
-    // default: the sheet
-    expect((await pipelineView("2026-12-02", 60)).find((v) => v.tracker.id === "skyspecs")).toMatchObject({ asOf: "2026-12-01", total: 308 });
-    // switched: Asana for today, the sheet's history before the first Asana day
-    const live = (await pipelineView("2026-12-02", 60, "asana")).find((v) => v.tracker.id === "skyspecs")!;
-    expect(live).toMatchObject({ asOf: "2026-12-02", total: 288, prevDate: "2026-12-01", prevTotal: 308, updatedBy: "Asana" });
-    expect(live.series.map((p) => p.date)).toEqual(["2026-11-30", "2026-12-01", "2026-12-02"]);
-    expect(live.stages.some((s) => s.id.startsWith("_"))).toBe(false);
+    const status = await asanaReadStatus("2026-12-02");
+    expect(status.diagnostics).toEqual([{ tracker: "pipeline", stage: "_no_inspection_type", count: 4 }]);
+    expect(status.lastRead).not.toBeNull();
 
-    // quality & audit panels are Asana-only trackers
+    // quality & audit panels
     const panels = await asanaPanelsView("2026-12-02");
     expect(panels.map((p) => p.tracker.id)).toEqual(["critical", "missed", "accurance_missed"]);
   });

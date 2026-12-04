@@ -18,7 +18,6 @@ import { leaveDaysRequested } from "@/lib/domain/calendar-engine";
 import { refreshAlerts } from "@/lib/domain/alerts";
 import { getProcessTargets, getSettings, saveProcessTargets as saveProcessTargets_ } from "@/lib/domain/settings";
 import { RANGE_RE, upperEnd } from "@/lib/targets";
-import { TRACKER } from "@/lib/pipeline";
 
 export interface Result {
   ok: boolean;
@@ -588,46 +587,9 @@ export async function switchToSheetsMode(confirmText: string): Promise<Result> {
   }
 }
 
-// ------------------------------------------------------------------ wind inventory pipeline (lead)
-
-const PipelineInput = z.object({
-  date: isoDate,
-  counts: z.record(z.string(), z.record(z.string(), z.coerce.number().min(0, "Counts cannot be negative").max(100000, "A count looks too large"))),
-});
-
-/** The day's count of WTGs in every stage of every tracker (replaces the Asana daily tally). */
-export async function savePipeline(input: z.input<typeof PipelineInput>): Promise<Result> {
-  try {
-    await requireAppMode();
-    const user = await requireRole("lead");
-    const v = PipelineInput.parse(input);
-    if (v.date > todayIST()) throw new Error("Counts can't be recorded for a future date.");
-    const now = nowIso();
-    const rows: (typeof schema.pipelineCounts.$inferInsert)[] = [];
-    for (const [tid, stages] of Object.entries(v.counts)) {
-      const t = TRACKER.get(tid);
-      if (!t) throw new Error(`Unknown tracker "${tid}"`);
-      for (const [sid, n] of Object.entries(stages)) {
-        if (!t.stages.some((s) => s.id === sid)) throw new Error(`Unknown stage "${sid}" in ${t.label}`);
-        rows.push({ tracker: tid, stage: sid, date: v.date, count: Math.round(n * 100) / 100, updatedBy: user.email, updatedAt: now, hash: "" });
-      }
-    }
-    if (!rows.length) throw new Error("Enter at least one count.");
-    const db = await getDb();
-    await db.transaction(async (tx) => {
-      for (const r of rows)
-        await tx
-          .insert(schema.pipelineCounts)
-          .values(r)
-          .onConflictDoUpdate({ target: [schema.pipelineCounts.tracker, schema.pipelineCounts.stage, schema.pipelineCounts.date], set: { count: r.count, updatedBy: r.updatedBy, updatedAt: r.updatedAt } });
-    });
-    await audit(user.email, "pipeline", v.date, "saved", v.counts);
-    await done(["/inventory", "/dashboard"]);
-    return { ok: true, message: `Pipeline counts for ${v.date} saved` };
-  } catch (e) {
-    return fail(e);
-  }
-}
+// ------------------------------------------------------------------ priority sites (lead)
+// Kept in the app in every data mode (decision 4 Dec): the Inventory sheet's Priority tab is gone,
+// and the WTG counts come from Asana, so only the list itself is typed in.
 
 const PriorityInput = z.object({
   id: z.string().optional(),
@@ -642,11 +604,12 @@ const PriorityInput = z.object({
   status: z.string().trim().max(40).default("Not started"),
   comments: z.string().trim().max(500).default(""),
   etd: isoDate.optional().or(z.literal("")),
+  /** The Asana "Site" to count; "" = match by the site name. */
+  asanaSite: z.string().trim().max(160).default(""),
 });
 
 export async function savePrioritySite(input: z.input<typeof PriorityInput>): Promise<Result> {
   try {
-    await requireAppMode();
     const user = await requireRole("lead");
     const v = PriorityInput.parse(input);
     const db = await getDb();
@@ -664,6 +627,7 @@ export async function savePrioritySite(input: z.input<typeof PriorityInput>): Pr
       status: v.status,
       comments: v.comments,
       etd: v.etd || null,
+      asanaSite: v.asanaSite || null,
       updatedBy: user.email,
       updatedAt: nowIso(),
       hash: "",
@@ -671,7 +635,7 @@ export async function savePrioritySite(input: z.input<typeof PriorityInput>): Pr
     const { id: _i, ...set } = row;
     await db.insert(schema.prioritySites).values({ ...row, sortOrder: 0 }).onConflictDoUpdate({ target: schema.prioritySites.id, set });
     await audit(user.email, "priority", id, v.id ? "updated" : "created", row);
-    await done(["/inventory", "/dashboard"]);
+    await done(["/priority", "/dashboard"]);
     return { ok: true, message: `${v.site} saved` };
   } catch (e) {
     return fail(e);
@@ -680,12 +644,11 @@ export async function savePrioritySite(input: z.input<typeof PriorityInput>): Pr
 
 export async function deletePrioritySite(id: string): Promise<Result> {
   try {
-    await requireAppMode();
     const user = await requireRole("lead");
     const db = await getDb();
     await db.delete(schema.prioritySites).where(eq(schema.prioritySites.id, id));
     await audit(user.email, "priority", id, "deleted");
-    await done(["/inventory", "/dashboard"]);
+    await done(["/priority", "/dashboard"]);
     return { ok: true, message: "Site removed" };
   } catch (e) {
     return fail(e);
