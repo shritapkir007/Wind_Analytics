@@ -6,6 +6,7 @@ import { Check, ExternalLink, Loader2, Plus, Trash2, X } from "lucide-react";
 import * as A from "@/app/(app)/entry-actions";
 import { LEAVE_REQUEST_TYPES, OVERRIDE_CODES, STREAMS, WEEKDAYS } from "@/lib/entry/catalog";
 import { upperEnd } from "@/lib/targets";
+import { INSPECTION_TYPES } from "@/lib/priority";
 import { btn, input } from "@/components/ui";
 
 type Result = A.Result;
@@ -804,11 +805,12 @@ export interface PrioritySiteValue {
   comments: string;
   etd: string | null;
   asanaSite: string | null;
+  inspectionType?: string | null;
 }
 
 export function PrioritySiteForm({ value, statuses, asanaSites, onDone }: { value?: PrioritySiteValue; statuses: readonly string[]; asanaSites: string[]; onDone?: () => void }) {
   const { pending, res, run } = useAction();
-  const v = value ?? { site: "", customer: "", requestedBy: "", sla: "", status: statuses[0], comments: "", etd: null, asanaSite: null };
+  const v = value ?? { site: "", customer: "", requestedBy: "", sla: "", status: statuses[0], comments: "", etd: null, asanaSite: null, inspectionType: null };
   const k = v.id ?? "new";
   const f = (name: keyof PrioritySiteValue, text: string, extra: Record<string, unknown> = {}) => (
     <div>
@@ -823,7 +825,7 @@ export function PrioritySiteForm({ value, statuses, asanaSites, onDone }: { valu
         const fd = new FormData(e.currentTarget);
         const g = (n: string) => String(fd.get(n) ?? "");
         run(
-          () => A.savePrioritySite({ id: v.id, site: g("site"), customer: g("customer"), requestedBy: g("requestedBy"), sla: g("sla"), status: g("status"), comments: g("comments"), etd: g("etd"), asanaSite: g("asanaSite") }),
+          () => A.savePrioritySite({ id: v.id, site: g("site"), customer: g("customer"), requestedBy: g("requestedBy"), sla: g("sla"), status: g("status"), comments: g("comments"), etd: g("etd"), asanaSite: g("asanaSite"), inspectionType: g("inspectionType") as "" }),
           () => {
             if (!v.id) (e.target as HTMLFormElement).reset();
             onDone?.();
@@ -845,7 +847,16 @@ export function PrioritySiteForm({ value, statuses, asanaSites, onDone }: { valu
         </select>
       </div>
       {f("etd", "ETD", { type: "date" })}
-      <div className="sm:col-span-2">
+      <div>
+        <label className={label} htmlFor={`ps-${k}-inspectionType`}>Inspection type</label>
+        <select id={`ps-${k}-inspectionType`} name="inspectionType" defaultValue={v.inspectionType ?? ""} className={input}>
+          <option value="">All types</option>
+          {INSPECTION_TYPES.map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
+      </div>
+      <div>
         {f("asanaSite", "Asana site (optional)", { list: `ps-${k}-sites`, placeholder: "Matched by the site name when empty", autoComplete: "off" })}
         <datalist id={`ps-${k}-sites`}>
           {asanaSites.map((s) => (
@@ -854,7 +865,7 @@ export function PrioritySiteForm({ value, statuses, asanaSites, onDone }: { valu
         </datalist>
       </div>
       <div className="sm:col-span-2 lg:col-span-4">{f("comments", "Comments")}</div>
-      <p className="text-[12px] text-muted sm:col-span-2 lg:col-span-4">WTGs in Prescreen, Analysis and FQC, and open quality issues, are counted from Asana on every sync.</p>
+      <p className="text-[12px] text-muted sm:col-span-2 lg:col-span-4">WTGs in Prescreen, Analysis and FQC, and open quality issues, are counted from Asana on every sync. With an inspection type picked, only that type is counted.</p>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-4">
         <Submit pending={pending}>{v.id ? "Save site" : "Add priority site"}</Submit>
         <Status res={res} />

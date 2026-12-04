@@ -319,6 +319,8 @@ export const prioritySites = pgTable("priority_sites", {
   etd: d("etd"),
   /** The Asana "Site" this priority site is (null = matched by name). */
   asanaSite: text("asana_site"),
+  /** "External" / "Internal" / "ZDT": count only that inspection type; null = all types. */
+  inspectionType: text("inspection_type"),
   sortOrder: integer("sort_order").notNull().default(0),
   updatedBy: text("updated_by"),
   updatedAt: ts("updated_at"),

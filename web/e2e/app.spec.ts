@@ -118,10 +118,15 @@ test("priority sites are kept in the app while it reads the sheets; open ones sh
   await page.locator("#edit").getByLabel("Site", { exact: true }).fill(name);
   await page.locator("#edit").getByLabel("Customer", { exact: true }).fill("Vestas");
   await page.locator("#edit").getByLabel("Requested by (Ops)", { exact: true }).fill("Daniel");
+  await page.locator("#edit").getByLabel("Inspection type", { exact: true }).selectOption("External");
   await page.getByRole("button", { name: "Add priority site" }).click();
   await expect(page.getByText(`${name} saved`)).toBeVisible();
   const row = page.getByRole("row", { name: new RegExp(name) });
   await expect(row).toContainText("No open WTGs in Asana");
+  await expect(row).toContainText("External");
+  await page.goto("/priority?type=external");
+  await expect(page.getByRole("row", { name: new RegExp(name) })).toBeVisible();
+  await page.goto("/priority");
   // filters: search, a multi-select and a chip that removes it
   await page.getByLabel("Search site, customer, comments").fill(name);
   await page.getByLabel("Search site, customer, comments").press("Enter");
@@ -145,6 +150,7 @@ test("priority sites are kept in the app while it reads the sheets; open ones sh
   await page.goto("/priority");
   await page.getByRole("row", { name: new RegExp(name) }).getByRole("link", { name: "Edit" }).click();
   await expect(page.getByRole("heading", { name: `Edit · ${name}` })).toBeVisible();
+  await expect(page.locator("#edit").getByLabel("Inspection type", { exact: true })).toHaveValue("External");
   await page.locator("#edit").getByLabel("Status", { exact: true }).selectOption("Complete");
   await page.getByRole("button", { name: "Save site" }).click();
   await expect(page.getByText(`${name} saved`)).toBeVisible();
