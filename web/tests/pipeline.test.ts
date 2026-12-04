@@ -37,7 +37,7 @@ describe("priority sites: which Asana site", () => {
 });
 
 describe("priority sites: live counts", () => {
-  const t = (board: string, site: string | null, section: string): SiteTask => ({ board, site, section });
+  const t = (board: string, site: string | null, section: string, status: string | null = null, wtg: string | null = null): SiteTask => ({ board, site, section, status, wtg });
   const tasks = [
     t("pipeline", "Envision- Cleanmax Babra- P-8003", "Prescreen"),
     t("pipeline", "Envision- Cleanmax Babra- P-8003", "Prescreen"),
@@ -47,11 +47,16 @@ describe("priority sites: live counts", () => {
     t("qi", "Envision- Cleanmax Babra- P-8003", "Ops - Action Needed"),
     t("pipeline", "Ostro Kutch", "FQC"),
     t("pipeline", null, "Analysis"),
+    // WTGs with a quality issue count in QI only
+    t("pipeline", "Ostro Kutch", "Analysis", "Quality Issue", "OK-01"),
+    t("pipeline", "Ostro Kutch", "FQC", "Priority", "OK-02"),
+    t("qi", "Ostro Kutch", "Ops - Action Needed", null, "OK-02"),
+    t("pipeline", "Ostro Kutch", "Prescreen", "Not Started", "OK-03"),
   ];
 
   it("counts WTGs per section and open quality issues", () => {
     expect(siteCounts("Cleanmax Babra- P-8003", null, tasks)).toMatchObject({ asanaSite: "Envision- Cleanmax Babra- P-8003", prescreen: 2, analysis: 1, fqc: 1, qi: 1, wtgs: 4 });
-    expect(siteCounts("Ostro Kutch", "", tasks)).toMatchObject({ match: "exact", fqc: 1, wtgs: 1, qi: 0 });
+    expect(siteCounts("Ostro Kutch", "", tasks)).toMatchObject({ match: "exact", prescreen: 1, analysis: 0, fqc: 1, wtgs: 2, qi: 1 });
   });
 
   it("a finished or unknown site counts zero", () => {

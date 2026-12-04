@@ -609,8 +609,11 @@ so the app reads Asana directly for everything that sheet held.
     days, no ETD), Asana (has WTGs, no open WTGs, site to pick) and a search over site, customer,
     requester, comments and Asana site. Removable chips, "Showing n of m", quick *Overdue* and
     *Open only* links. Logic in `filterSites` / `siteOptions` (`web/src/lib/priority.ts`).
-  * Prescreen / Analysis / FQC = open tasks in those sections of the Wind Analysis Pipeline (any
-    status). QI = open tasks on Wind – Quality Issues. WTGs = Prescreen + Analysis + FQC, as in the
+  * Prescreen / Analysis / FQC = open tasks in those sections of the Wind Analysis Pipeline that
+    are being worked (Subtask Status Priority / In Progress / Not Started or not set, as on the
+    Dashboard). QI = open tasks on Wind – Quality Issues. A WTG with a quality issue counts in QI
+    only (decision 4 Dec): its pipeline task ("Quality Issue" status), or any pipeline task whose
+    WTG is open on the QI board for the same site, is left out of Prescreen / Analysis / FQC. WTGs = Prescreen + Analysis + FQC, as in the
     old sheet. The old typed-in columns (`wtgs`, `prescreen`, `analysis`, `fqc`) are kept but no
     longer shown.
 * **What did not reproduce.** On 4 Dec the sheet said ZV Analysis 845 and External QI "Ops – action

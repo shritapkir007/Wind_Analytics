@@ -2,13 +2,16 @@
 // tab of the Wind-Inventory Count sheet); the WTG counts per stage are read live from Asana.
 // Pure, safe to import anywhere.
 
-import { norm } from "./asana/boards";
+import { isRaisedStatus, norm } from "./asana/boards";
 
 /** An open Asana task, reduced to what the site counts need. */
 export interface SiteTask {
   board: string;
   site: string | null;
   section: string;
+  /** Subtask Status (pipeline). */
+  status?: string | null;
+  wtg?: string | null;
 }
 
 export type SiteMatch =
@@ -28,10 +31,11 @@ export interface SiteCounts {
   match: SiteMatch;
   /** The Asana sites that fit the name (for "ambiguous"). */
   candidates: string[];
+  /** Prescreen / Analysis / FQC count only WTGs being worked: not those with a quality issue. */
   prescreen: number;
   analysis: number;
   fqc: number;
-  /** Open tasks on the Wind – Quality Issues board for the site. */
+  /** Open tasks on the Wind – Quality Issues board for the site (these WTGs count here only). */
   qi: number;
   /** WTGs still being worked: Prescreen + Analysis + FQC (as in the old sheet). */
   wtgs: number;
@@ -60,7 +64,11 @@ export function siteCounts(name: string, picked: string | null | undefined, task
   const m = matchSite(name, picked, sites);
   const key = m.site ? norm(m.site) : null;
   const mine = key ? tasks.filter((t) => t.site && norm(t.site) === key) : [];
-  const inSection = (sec: string) => mine.filter((t) => t.board === "pipeline" && norm(t.section) === sec).length;
+  // A WTG with a quality issue counts in QI only: its pipeline task has a status other than
+  // Priority / In Progress / Not Started (e.g. "Quality Issue"), or the WTG is open on the QI board.
+  const qiWtgs = new Set(mine.filter((t) => t.board === "qi" && t.wtg?.trim()).map((t) => norm(t.wtg!)));
+  const working = mine.filter((t) => t.board === "pipeline" && !isRaisedStatus(t.status) && !(t.wtg?.trim() && qiWtgs.has(norm(t.wtg))));
+  const inSection = (sec: string) => working.filter((t) => norm(t.section) === sec).length;
   const prescreen = inSection("prescreen");
   const analysis = inSection("analysis");
   const fqc = inSection("fqc");

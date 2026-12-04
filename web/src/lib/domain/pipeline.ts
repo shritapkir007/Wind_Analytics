@@ -114,7 +114,7 @@ export type PrioritySite = typeof schema.prioritySites.$inferSelect & { live: Si
 async function siteTasks() {
   const db = await getDb();
   return db
-    .select({ board: schema.asanaTasks.board, site: schema.asanaTasks.site, section: schema.asanaTasks.section })
+    .select({ board: schema.asanaTasks.board, site: schema.asanaTasks.site, section: schema.asanaTasks.section, status: schema.asanaTasks.status, wtg: schema.asanaTasks.wtg })
     .from(schema.asanaTasks)
     .where(inArray(schema.asanaTasks.board, ["pipeline", "qi"]));
 }

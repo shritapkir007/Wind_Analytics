@@ -130,7 +130,7 @@ export default async function Priority({ searchParams }: { searchParams: Promise
         </Card>
 
         <Card>
-          <CardHeader title="Sites" subtitle="Prescreen, Analysis and FQC = WTGs in those sections of the Wind Analysis Pipeline · QI = open tasks on Wind – Quality Issues · WTGs = Prescreen + Analysis + FQC" />
+          <CardHeader title="Sites" subtitle="Prescreen, Analysis and FQC = WTGs being worked in those sections of the Wind Analysis Pipeline · QI = open tasks on Wind – Quality Issues (a WTG with a quality issue counts in QI only) · WTGs = Prescreen + Analysis + FQC" />
           <Table className="max-h-[70vh] overflow-y-auto">
             <thead>
               <tr>
