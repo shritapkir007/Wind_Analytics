@@ -22,7 +22,7 @@ function matchNote(s: PrioritySite) {
   return null;
 }
 
-const LABEL: Record<SiteFilterKey, string> = { status: "Status", customer: "Customer", by: "Requested by", sla: "SLA" };
+const LABEL: Record<SiteFilterKey, string> = { status: "Status", customer: "Customer", type: "Inspection type", by: "Requested by", sla: "SLA" };
 const ETD = { overdue: "Overdue", soon: "Due in 2 days", none: "No ETD" } as const;
 const ASANA = { wtgs: "Has WTGs in Asana", none: "No open WTGs", pick: "Asana site to pick" } as const;
 const box = "h-9 w-full rounded-lg border border-line-strong bg-surface px-2 text-[13px] text-ink";
@@ -76,7 +76,7 @@ export default async function Priority({ searchParams }: { searchParams: Promise
       <div className="grid gap-4">
         <Card>
           <CardBody>
-            <AutoSubmitForm action="/priority" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
+            <AutoSubmitForm action="/priority" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-9">
               {SITE_FILTER_KEYS.map((k) => (
                 <div key={k} className="min-w-0">
                   <label htmlFor={`pf-${k}`} className="mb-0.5 block text-[11.5px] font-medium text-ink-2">{LABEL[k]}</label>
@@ -130,12 +130,12 @@ export default async function Priority({ searchParams }: { searchParams: Promise
         </Card>
 
         <Card>
-          <CardHeader title="Sites" subtitle="Prescreen, Analysis and FQC = WTGs in those sections of the Wind Analysis Pipeline · QI = open tasks on Wind – Quality Issues · WTGs = Prescreen + Analysis + FQC" />
-          <Table>
+          <CardHeader title="Sites" subtitle="Prescreen, Analysis and FQC = WTGs being worked in those sections of the Wind Analysis Pipeline · QI = open tasks on Wind – Quality Issues (a WTG with a quality issue counts in QI only) · WTGs = Prescreen + Analysis + FQC" />
+          <Table className="max-h-[70vh] overflow-y-auto">
             <thead>
               <tr>
-                {["Site", "Customer", "Prescreen", "Analysis", "FQC", "QI", "WTGs", "Requested by", "SLA", "ETD", "Status", ...(edit ? [""] : [])].map((h, i) => (
-                  <th key={i} className={`${th} ${i >= 2 && i <= 6 ? "text-right" : ""}`}>{h}</th>
+                {["Site", "Customer", "Inspection type", "Prescreen", "Analysis", "FQC", "QI", "WTGs", "Requested by", "SLA", "ETD", "Status", ...(edit ? [""] : [])].map((h, i) => (
+                  <th key={i} className={`${th} ${i >= 3 && i <= 7 ? "text-right" : ""}`}>{h}</th>
                 ))}
               </tr>
             </thead>
@@ -152,6 +152,7 @@ export default async function Priority({ searchParams }: { searchParams: Promise
                       {s.comments && <span className="block text-[11.5px] font-normal text-ink-2">{s.comments}</span>}
                     </td>
                     <td className={td}>{s.customer || "—"}</td>
+                    <td className={`${td} whitespace-nowrap`}>{s.live.types.join(", ") || "—"}</td>
                     <td className={`${td} tnum text-right`}>{n(s.live.prescreen, s.live.match)}</td>
                     <td className={`${td} tnum text-right`}>{n(s.live.analysis, s.live.match)}</td>
                     <td className={`${td} tnum text-right`}>{n(s.live.fqc, s.live.match)}</td>
@@ -172,7 +173,7 @@ export default async function Priority({ searchParams }: { searchParams: Promise
                   </tr>
                 );
               })}
-              {shown.length === 0 && <tr><td className={td} colSpan={12}>{sites.length === 0 ? "No priority sites yet." : "No sites match these filters."}</td></tr>}
+              {shown.length === 0 && <tr><td className={td} colSpan={13}>{sites.length === 0 ? "No priority sites yet." : "No sites match these filters."}</td></tr>}
             </tbody>
           </Table>
         </Card>

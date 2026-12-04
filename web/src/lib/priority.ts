@@ -2,13 +2,17 @@
 // tab of the Wind-Inventory Count sheet); the WTG counts per stage are read live from Asana.
 // Pure, safe to import anywhere.
 
-import { norm } from "./asana/boards";
+import { isRaisedStatus, norm } from "./asana/boards";
 
 /** An open Asana task, reduced to what the site counts need. */
 export interface SiteTask {
   board: string;
   site: string | null;
   section: string;
+  /** Subtask Status (pipeline). */
+  status?: string | null;
+  wtg?: string | null;
+  inspectionType?: string | null;
 }
 
 export type SiteMatch =
@@ -28,14 +32,21 @@ export interface SiteCounts {
   match: SiteMatch;
   /** The Asana sites that fit the name (for "ambiguous"). */
   candidates: string[];
+  /** Prescreen / Analysis / FQC count only WTGs being worked: not those with a quality issue. */
   prescreen: number;
   analysis: number;
   fqc: number;
-  /** Open tasks on the Wind – Quality Issues board for the site. */
+  /** Open tasks on the Wind – Quality Issues board for the site (these WTGs count here only). */
   qi: number;
   /** WTGs still being worked: Prescreen + Analysis + FQC (as in the old sheet). */
   wtgs: number;
+  /** Inspection types of the site's open tasks ("External", "Internal", "ZDT", …). */
+  types: string[];
 }
+
+const TYPE_ORDER = ["External", "Internal", "ZDT"];
+/** "Blade External" → "External". */
+export const shortType = (t: string) => t.trim().replace(/^blade\s+/i, "").replace(/^zdt$/i, "ZDT");
 
 /** Which Asana site a priority site is. */
 export function matchSite(name: string, picked: string | null | undefined, sites: string[]): { site: string | null; match: SiteMatch; candidates: string[] } {
@@ -60,7 +71,11 @@ export function siteCounts(name: string, picked: string | null | undefined, task
   const m = matchSite(name, picked, sites);
   const key = m.site ? norm(m.site) : null;
   const mine = key ? tasks.filter((t) => t.site && norm(t.site) === key) : [];
-  const inSection = (sec: string) => mine.filter((t) => t.board === "pipeline" && norm(t.section) === sec).length;
+  // A WTG with a quality issue counts in QI only: its pipeline task has a status other than
+  // Priority / In Progress / Not Started (e.g. "Quality Issue"), or the WTG is open on the QI board.
+  const qiWtgs = new Set(mine.filter((t) => t.board === "qi" && t.wtg?.trim()).map((t) => norm(t.wtg!)));
+  const working = mine.filter((t) => t.board === "pipeline" && !isRaisedStatus(t.status) && !(t.wtg?.trim() && qiWtgs.has(norm(t.wtg))));
+  const inSection = (sec: string) => working.filter((t) => norm(t.section) === sec).length;
   const prescreen = inSection("prescreen");
   const analysis = inSection("analysis");
   const fqc = inSection("fqc");
@@ -73,6 +88,9 @@ export function siteCounts(name: string, picked: string | null | undefined, task
     fqc,
     qi: mine.filter((t) => t.board === "qi").length,
     wtgs: prescreen + analysis + fqc,
+    types: [...new Set(mine.map((t) => (t.inspectionType?.trim() ? shortType(t.inspectionType) : "")).filter(Boolean))].sort(
+      (a, b) => (TYPE_ORDER.indexOf(a) + 1 || 99) - (TYPE_ORDER.indexOf(b) + 1 || 99) || a.localeCompare(b),
+    ),
   };
 }
 
@@ -94,10 +112,10 @@ export interface FilterableSite {
   status: string;
   comments: string;
   etd: string | null;
-  live: Pick<SiteCounts, "asanaSite" | "match" | "wtgs">;
+  live: Pick<SiteCounts, "asanaSite" | "match" | "wtgs"> & { types?: string[] };
 }
 
-export const SITE_FILTER_KEYS = ["status", "customer", "by", "sla"] as const;
+export const SITE_FILTER_KEYS = ["status", "customer", "type", "by", "sla"] as const;
 export type SiteFilterKey = (typeof SITE_FILTER_KEYS)[number];
 
 export interface SiteFilters extends Partial<Record<SiteFilterKey, string[]>> {
@@ -108,11 +126,13 @@ export interface SiteFilters extends Partial<Record<SiteFilterKey, string[]>> {
   q?: string;
 }
 
-const FIELD: Record<SiteFilterKey, (s: FilterableSite) => string> = {
-  status: (s) => s.status,
-  customer: (s) => s.customer,
-  by: (s) => s.requestedBy,
-  sla: (s) => s.sla,
+/** A field's values for one site (inspection type can have several; none = "(not set)"). */
+const FIELD: Record<SiteFilterKey, (s: FilterableSite) => string[]> = {
+  status: (s) => [s.status],
+  customer: (s) => [s.customer],
+  type: (s) => (s.live.types?.length ? s.live.types : [""]),
+  by: (s) => [s.requestedBy],
+  sla: (s) => [s.sla],
 };
 
 /** One value per spelling ("In-progress" and "In progress" are the same); "_none" = not set ("", "--"). */
@@ -136,13 +156,13 @@ export function filterSites<T extends FilterableSite>(rows: T[], f: SiteFilters,
   return rows.filter((s) => {
     for (const k of SITE_FILTER_KEYS) {
       if (k === skip || !f[k]?.length) continue;
-      if (!f[k]!.includes(siteValueKey(FIELD[k](s)))) return false;
+      if (!FIELD[k](s).some((v) => f[k]!.includes(siteValueKey(v)))) return false;
     }
     if (f.etd && etdState(s, today, done) !== f.etd) return false;
     if (f.asana === "wtgs" && !(s.live.match !== "ambiguous" && s.live.wtgs > 0)) return false;
     if (f.asana === "none" && !(s.live.match !== "ambiguous" && s.live.wtgs === 0)) return false;
     if (f.asana === "pick" && s.live.match !== "ambiguous") return false;
-    if (q && !norm([s.site, s.customer, s.requestedBy, s.comments, s.live.asanaSite ?? ""].join(" ")).includes(q)) return false;
+    if (q && !norm([s.site, s.customer, s.requestedBy, s.comments, s.live.asanaSite ?? "", ...(s.live.types ?? [])].join(" ")).includes(q)) return false;
     return true;
   });
 }
@@ -151,13 +171,14 @@ export function filterSites<T extends FilterableSite>(rows: T[], f: SiteFilters,
 export function siteOptions<T extends FilterableSite>(rows: T[], f: SiteFilters, k: SiteFilterKey, today: string, done: (status: string) => boolean) {
   const out = new Map<string, { value: string; label: string; n: number }>();
   for (const s of filterSites(rows, f, today, done, k)) {
-    const raw = FIELD[k](s).trim();
-    const key = siteValueKey(raw);
-    const o = out.get(key) ?? { value: key, label: key === "_none" ? "(not set)" : raw, n: 0 };
-    o.n++;
-    out.set(key, o);
+    for (const v of new Set(FIELD[k](s).map((x) => x.trim()))) {
+      const key = siteValueKey(v);
+      const o = out.get(key) ?? { value: key, label: key === "_none" ? "(not set)" : v, n: 0 };
+      o.n++;
+      out.set(key, o);
+    }
   }
   // keep picked values listed even when nothing matches them now
-  for (const v of f[k] ?? []) if (!out.has(v)) out.set(v, { value: v, label: rows.map((s) => FIELD[k](s).trim()).find((x) => siteValueKey(x) === v) || "(not set)", n: 0 });
+  for (const v of f[k] ?? []) if (!out.has(v)) out.set(v, { value: v, label: rows.flatMap((s) => FIELD[k](s).map((x) => x.trim())).find((x) => siteValueKey(x) === v) || "(not set)", n: 0 });
   return [...out.values()].sort((a, b) => (a.value === "_none" ? 1 : b.value === "_none" ? -1 : a.label.localeCompare(b.label)));
 }
