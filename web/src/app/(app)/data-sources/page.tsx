@@ -1,6 +1,6 @@
 import { count, desc, eq } from "drizzle-orm";
 import { getDataMode } from "@/lib/entry/store";
-import { AsanaCompareCard } from "@/components/asana-compare";
+import { AsanaStatusCard } from "@/components/asana-status";
 import { asanaConfigured } from "@/lib/asana/read";
 import { todayIST } from "@/lib/config";
 
@@ -29,14 +29,12 @@ const TABLE_SOURCE: Record<string, string> = {
   delivery: "Active ZV",
   targets: "Target",
   overtime: "Wind OT tracker 2026",
-  pipeline: "7 Asana tracker tabs (Wind-Inventory Count)",
   asana: "8 Asana boards (open tasks)",
-  priority: "Priority (Wind-Inventory Count)",
 };
 
 const ist = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }) : "—");
 
-async function InAppSources({ allowed, admin }: { allowed: boolean; admin: boolean }) {
+async function InAppSources({ allowed }: { allowed: boolean }) {
   const db = await getDb();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const n = async (t: any): Promise<number> => (await db.select({ n: count() }).from(t))[0].n;
@@ -59,7 +57,7 @@ async function InAppSources({ allowed, admin }: { allowed: boolean; admin: boole
         subtitle="All data is entered in this app. The calendar and alerts refresh on every change and on the hourly schedule."
         actions={<SyncButtons allowed={allowed} />}
       />
-      <AsanaCompareCard today={todayIST()} configured={asanaConfigured()} lastError={asanaError(runs[0])} admin={admin} />
+      <AsanaStatusCard today={todayIST()} configured={asanaConfigured()} lastError={asanaError(runs[0])} />
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
         {tiles.map(([l, v]) => (
           <Card key={l}>
@@ -92,7 +90,7 @@ async function InAppSources({ allowed, admin }: { allowed: boolean; admin: boole
 
 export default async function DataSources() {
   const user = await currentUser();
-  if ((await getDataMode()) === "app") return <InAppSources allowed={can(user, "manager")} admin={can(user, "admin")} />;
+  if ((await getDataMode()) === "app") return <InAppSources allowed={can(user, "manager")} />;
   const db = await getDb();
   const runs = await db.select().from(schema.syncRuns).orderBy(desc(schema.syncRuns.id)).limit(40);
   const last = runs[0];
@@ -109,7 +107,7 @@ export default async function DataSources() {
 
   return (
     <div className="fade-in">
-      <PageHeader title="Data sources & integrations" subtitle="All data is read-only from Google Sheets. Nothing is written back to the sheets." actions={<SyncButtons allowed={can(user, "manager")} />} />
+      <PageHeader title="Data sources & integrations" subtitle="Read-only from Google Sheets and Asana. Nothing is written back to either." actions={<SyncButtons allowed={can(user, "manager")} />} />
 
       {mode === "fixture" && (
         <p className="mb-4 rounded-xl border border-[color-mix(in_srgb,var(--warning)_50%,transparent)] bg-warning-soft px-4 py-3 text-[13px] text-ink">
@@ -117,7 +115,7 @@ export default async function DataSources() {
         </p>
       )}
 
-      <AsanaCompareCard today={todayIST()} configured={asanaConfigured()} lastError={asanaError(last)} admin={can(user, "admin")} />
+      <AsanaStatusCard today={todayIST()} configured={asanaConfigured()} lastError={asanaError(last)} />
 
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
         <Card>
@@ -273,9 +271,10 @@ export default async function DataSources() {
       <Card>
         <CardHeader title="Integrations" subtitle="Prepared for future use; nothing is sent until configured and enabled by an admin" />
         <CardBody>
-          <ul className="grid gap-3 text-[13px] md:grid-cols-4">
+          <ul className="grid gap-3 text-[13px] sm:grid-cols-2 lg:grid-cols-5">
             {[
               ["Google Sheets", "Connected (read-only)", "good"],
+              ["Asana", asanaConfigured() ? "Connected (read-only)" : "ASANA_TOKEN not set", asanaConfigured() ? "good" : "warning"],
               ["Slack", process.env.SLACK_WEBHOOK_URL ? "Webhook configured" : "Not configured", process.env.SLACK_WEBHOOK_URL ? "accent" : "neutral"],
               ["Microsoft Teams", process.env.TEAMS_WEBHOOK_URL ? "Webhook configured" : "Not configured", process.env.TEAMS_WEBHOOK_URL ? "accent" : "neutral"],
               ["Email / WhatsApp", "Needs an authorised provider", "neutral"],

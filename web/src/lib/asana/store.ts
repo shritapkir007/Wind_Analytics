@@ -6,7 +6,7 @@ import { TRACKERS } from "../pipeline";
 import { DEFECT_BOARDS, EXPLORER_BOARDS, countStages, toExplorerTask, toLoggedDefect } from "./boards";
 import { asanaConfigured, readAllBoards, readDefectBoard } from "./read";
 
-/** The team counts the Inventory sheet around 09:30 IST; the first Asana count after this is kept for the comparison. */
+/** The first Asana count after this time (IST) is kept as the morning count (it was compared with the old Inventory sheet). */
 export function morningReached(now = new Date(), at = process.env.ASANA_MORNING_AT ?? "09:30"): boolean {
   const hm = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false }).format(now);
   return hm >= at;

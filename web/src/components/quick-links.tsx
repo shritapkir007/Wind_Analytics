@@ -1,6 +1,6 @@
 // One-click access from the Dashboard to every detailed view, carrying the dashboard's filters.
 import Link from "next/link";
-import { BarChart3, Bell, Boxes, CalendarCheck2, CheckCheck, ListChecks, ListFilter, PackageCheck, PencilLine, Users } from "lucide-react";
+import { BarChart3, Bell, Boxes, CalendarCheck2, CheckCheck, Flag, ListChecks, ListFilter, PackageCheck, PencilLine, Users } from "lucide-react";
 
 const RANK: Record<string, number> = { viewer: 0, lead: 1, manager: 2, admin: 3 };
 
@@ -12,6 +12,7 @@ export function QuickLinks({ query, mode, role }: { query: string; mode: "sheets
     { href: "/employees", label: "People performance", icon: Users, keep: true },
     { href: "/reports", label: "Reports & exports", icon: BarChart3, keep: true },
     { href: "/asana", label: "Asana explorer", icon: ListFilter, keep: false },
+    { href: "/priority", label: "Priority sites", icon: Flag, keep: false },
     { href: "/tasks", label: "Tasks", icon: ListChecks, keep: true },
     { href: "/alerts", label: "Alerts", icon: Bell, keep: true },
     ...(mode === "app" ? [{ href: "/me", label: "My workspace", icon: PencilLine, keep: false }] : []),
