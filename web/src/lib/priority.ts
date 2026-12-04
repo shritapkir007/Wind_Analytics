@@ -112,10 +112,10 @@ export interface FilterableSite {
   status: string;
   comments: string;
   etd: string | null;
-  live: Pick<SiteCounts, "asanaSite" | "match" | "wtgs">;
+  live: Pick<SiteCounts, "asanaSite" | "match" | "wtgs"> & { types?: string[] };
 }
 
-export const SITE_FILTER_KEYS = ["status", "customer", "by", "sla"] as const;
+export const SITE_FILTER_KEYS = ["status", "customer", "type", "by", "sla"] as const;
 export type SiteFilterKey = (typeof SITE_FILTER_KEYS)[number];
 
 export interface SiteFilters extends Partial<Record<SiteFilterKey, string[]>> {
@@ -126,11 +126,13 @@ export interface SiteFilters extends Partial<Record<SiteFilterKey, string[]>> {
   q?: string;
 }
 
-const FIELD: Record<SiteFilterKey, (s: FilterableSite) => string> = {
-  status: (s) => s.status,
-  customer: (s) => s.customer,
-  by: (s) => s.requestedBy,
-  sla: (s) => s.sla,
+/** A field's values for one site (inspection type can have several; none = "(not set)"). */
+const FIELD: Record<SiteFilterKey, (s: FilterableSite) => string[]> = {
+  status: (s) => [s.status],
+  customer: (s) => [s.customer],
+  type: (s) => (s.live.types?.length ? s.live.types : [""]),
+  by: (s) => [s.requestedBy],
+  sla: (s) => [s.sla],
 };
 
 /** One value per spelling ("In-progress" and "In progress" are the same); "_none" = not set ("", "--"). */
@@ -154,13 +156,13 @@ export function filterSites<T extends FilterableSite>(rows: T[], f: SiteFilters,
   return rows.filter((s) => {
     for (const k of SITE_FILTER_KEYS) {
       if (k === skip || !f[k]?.length) continue;
-      if (!f[k]!.includes(siteValueKey(FIELD[k](s)))) return false;
+      if (!FIELD[k](s).some((v) => f[k]!.includes(siteValueKey(v)))) return false;
     }
     if (f.etd && etdState(s, today, done) !== f.etd) return false;
     if (f.asana === "wtgs" && !(s.live.match !== "ambiguous" && s.live.wtgs > 0)) return false;
     if (f.asana === "none" && !(s.live.match !== "ambiguous" && s.live.wtgs === 0)) return false;
     if (f.asana === "pick" && s.live.match !== "ambiguous") return false;
-    if (q && !norm([s.site, s.customer, s.requestedBy, s.comments, s.live.asanaSite ?? ""].join(" ")).includes(q)) return false;
+    if (q && !norm([s.site, s.customer, s.requestedBy, s.comments, s.live.asanaSite ?? "", ...(s.live.types ?? [])].join(" ")).includes(q)) return false;
     return true;
   });
 }
@@ -169,13 +171,14 @@ export function filterSites<T extends FilterableSite>(rows: T[], f: SiteFilters,
 export function siteOptions<T extends FilterableSite>(rows: T[], f: SiteFilters, k: SiteFilterKey, today: string, done: (status: string) => boolean) {
   const out = new Map<string, { value: string; label: string; n: number }>();
   for (const s of filterSites(rows, f, today, done, k)) {
-    const raw = FIELD[k](s).trim();
-    const key = siteValueKey(raw);
-    const o = out.get(key) ?? { value: key, label: key === "_none" ? "(not set)" : raw, n: 0 };
-    o.n++;
-    out.set(key, o);
+    for (const v of new Set(FIELD[k](s).map((x) => x.trim()))) {
+      const key = siteValueKey(v);
+      const o = out.get(key) ?? { value: key, label: key === "_none" ? "(not set)" : v, n: 0 };
+      o.n++;
+      out.set(key, o);
+    }
   }
   // keep picked values listed even when nothing matches them now
-  for (const v of f[k] ?? []) if (!out.has(v)) out.set(v, { value: v, label: rows.map((s) => FIELD[k](s).trim()).find((x) => siteValueKey(x) === v) || "(not set)", n: 0 });
+  for (const v of f[k] ?? []) if (!out.has(v)) out.set(v, { value: v, label: rows.flatMap((s) => FIELD[k](s).map((x) => x.trim())).find((x) => siteValueKey(x) === v) || "(not set)", n: 0 });
   return [...out.values()].sort((a, b) => (a.value === "_none" ? 1 : b.value === "_none" ? -1 : a.label.localeCompare(b.label)));
 }

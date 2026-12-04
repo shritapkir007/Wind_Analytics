@@ -67,7 +67,7 @@ describe("priority sites: live counts", () => {
 
 describe("priority sites: filters", () => {
   const done = (s: string) => /^complete/i.test(s);
-  const site = (site: string, o: Partial<{ customer: string; requestedBy: string; sla: string; status: string; comments: string; etd: string | null; match: "exact" | "none" | "ambiguous"; wtgs: number }> = {}) => ({
+  const site = (site: string, o: Partial<{ customer: string; requestedBy: string; sla: string; status: string; comments: string; etd: string | null; match: "exact" | "none" | "ambiguous"; wtgs: number; types: string[] }> = {}) => ({
     site,
     customer: o.customer ?? "",
     requestedBy: o.requestedBy ?? "",
@@ -75,12 +75,12 @@ describe("priority sites: filters", () => {
     status: o.status ?? "In progress",
     comments: o.comments ?? "",
     etd: o.etd ?? null,
-    live: { asanaSite: o.match === "exact" ? site : null, match: o.match ?? "exact", wtgs: o.wtgs ?? 0 },
+    live: { asanaSite: o.match === "exact" ? site : null, match: o.match ?? "exact", wtgs: o.wtgs ?? 0, types: o.types ?? [] },
   });
   const rows = [
-    site("Ostro Kutch", { customer: "Vestas", status: "In-progress", etd: "2026-11-19", wtgs: 7, sla: "Within SLA" }),
+    site("Ostro Kutch", { customer: "Vestas", status: "In-progress", etd: "2026-11-19", wtgs: 7, sla: "Within SLA", types: ["External", "Internal"] }),
     site("Engie Tattapparai", { customer: "Vestas", status: "On hold", etd: "2026-11-24", match: "none" }),
-    site("Santa Cruz", { customer: "GE", match: "ambiguous", comments: "pilot reshoot" }),
+    site("Santa Cruz", { customer: "GE", match: "ambiguous", comments: "pilot reshoot", types: ["Internal"] }),
     site("Foard City", { customer: "GE", status: "Complete", etd: "2026-11-15", match: "none", sla: "--" }),
   ];
   const today = "2026-11-23";
@@ -90,6 +90,13 @@ describe("priority sites: filters", () => {
     expect(names({ status: ["inprogress"] })).toEqual(["Ostro Kutch", "Santa Cruz"]); // "In-progress" and "In progress"
     expect(names({ customer: ["ge", "vestas"], status: ["onhold", "complete"] })).toEqual(["Engie Tattapparai", "Foard City"]);
     expect(names({ sla: ["_none"] })).toEqual(["Engie Tattapparai", "Santa Cruz", "Foard City"]); // "" and "--" are not set
+  });
+
+  it("inspection type matches any of a site's types; no open tasks is (not set)", () => {
+    expect(names({ type: ["external"] })).toEqual(["Ostro Kutch"]);
+    expect(names({ type: ["internal"] })).toEqual(["Ostro Kutch", "Santa Cruz"]);
+    expect(names({ type: ["_none"] })).toEqual(["Engie Tattapparai", "Foard City"]);
+    expect(siteOptions(rows, {}, "type", today, done).map((o) => [o.label, o.n])).toEqual([["External", 1], ["Internal", 2], ["(not set)", 2]]);
   });
 
   it("filters by ETD, Asana state and search", () => {

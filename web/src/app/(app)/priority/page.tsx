@@ -22,7 +22,7 @@ function matchNote(s: PrioritySite) {
   return null;
 }
 
-const LABEL: Record<SiteFilterKey, string> = { status: "Status", customer: "Customer", by: "Requested by", sla: "SLA" };
+const LABEL: Record<SiteFilterKey, string> = { status: "Status", customer: "Customer", type: "Inspection type", by: "Requested by", sla: "SLA" };
 const ETD = { overdue: "Overdue", soon: "Due in 2 days", none: "No ETD" } as const;
 const ASANA = { wtgs: "Has WTGs in Asana", none: "No open WTGs", pick: "Asana site to pick" } as const;
 const box = "h-9 w-full rounded-lg border border-line-strong bg-surface px-2 text-[13px] text-ink";
@@ -76,7 +76,7 @@ export default async function Priority({ searchParams }: { searchParams: Promise
       <div className="grid gap-4">
         <Card>
           <CardBody>
-            <AutoSubmitForm action="/priority" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
+            <AutoSubmitForm action="/priority" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-9">
               {SITE_FILTER_KEYS.map((k) => (
                 <div key={k} className="min-w-0">
                   <label htmlFor={`pf-${k}`} className="mb-0.5 block text-[11.5px] font-medium text-ink-2">{LABEL[k]}</label>
