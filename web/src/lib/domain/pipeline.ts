@@ -4,6 +4,7 @@ import { getDb, schema } from "../db";
 import { addDays } from "./dates";
 import { PIPELINE_TRACKERS, QUALITY_TRACKERS, isDone, type Tracker } from "../pipeline";
 import { distinctSites, siteCounts, type SiteCounts, type SiteTask } from "../priority";
+import { buildSiteDirectory, type DirScope, type DirSite } from "../site-directory";
 
 export interface StageView {
   id: string;
@@ -118,6 +119,16 @@ async function siteTasks() {
     .select({ board: schema.asanaTasks.board, site: schema.asanaTasks.site, section: schema.asanaTasks.section, status: schema.asanaTasks.status, wtg: schema.asanaTasks.wtg, inspectionType: schema.asanaTasks.inspectionType })
     .from(schema.asanaTasks)
     .where(inArray(schema.asanaTasks.board, ["pipeline", "qi"]));
+}
+
+/** Every site with open Asana work (the "All Asana sites" tab), and when Asana was last read. */
+export async function siteDirectory(scope: DirScope): Promise<{ rows: DirSite[]; syncedAt: string | null }> {
+  const db = await getDb();
+  const tasks = await db
+    .select({ board: schema.asanaTasks.board, section: schema.asanaTasks.section, site: schema.asanaTasks.site, client: schema.asanaTasks.client, inspectionType: schema.asanaTasks.inspectionType, analysisTeam: schema.asanaTasks.analysisTeam, syncedAt: schema.asanaTasks.syncedAt })
+    .from(schema.asanaTasks);
+  const syncedAt = tasks.reduce<string | null>((m, r) => (!m || r.syncedAt > m ? r.syncedAt : m), null);
+  return { rows: buildSiteDirectory(tasks, scope), syncedAt };
 }
 
 /** Site names on open Asana tasks (offered when a lead picks the Asana site). */

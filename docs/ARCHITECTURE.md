@@ -621,6 +621,15 @@ so the app reads Asana directly for everything that sheet held.
     counted (Prescreen, Analysis, FQC, QI) and the column shows the picked type.
     The *Inspection type* filter (multi-select) keeps sites with any picked type; "(not set)" = no
     open tasks.
+  * **Sites page, two tabs** (decision 7 Dec): the nav item is now *Sites* (`/priority`). Tab
+    *Priority sites* is the list above. Tab *All Asana sites* (`/priority?view=asana`) lists every
+    site with open Asana work, built on each sync from `asana_tasks` (`web/src/lib/site-directory.ts`):
+    site as named in Asana (one row per name ignoring case and spacing), customer(s) (*Client*),
+    inspection type(s), analysis team(s), open tasks in Prescreen / Analysis / FQC / QI. Scope
+    "Prescreen to FQC" (default) or "Anywhere in Asana" (every board the app reads). Filters:
+    customer, inspection type, analysis team (e.g. Accurance), search. *Copy site names* (one per
+    line) and *Copy table* (tab-separated, pastes into a spreadsheet) copy what is shown, e.g. to
+    give a third-party team access.
   * **Ready to close** (decision 4 Dec): Status is set by leads, never from Asana. A site that is
     not Complete and not On hold, with no WTG in Prescreen / Analysis / FQC and no open quality
     issue in Asana, shows "Nothing open in Asana — done?" and a *Mark complete* button (leads; asks
