@@ -50,13 +50,13 @@ export function HeroStat({ label, value, sub, href }: { label: string; value: Re
   const body = (
     <>
       <span className="block truncate text-[11.5px] font-medium tracking-wide text-white/75 uppercase">{label}</span>
-      <span className="tnum mt-1 block text-[26px] leading-none font-semibold text-white">{value}</span>
+      <span className="tnum mt-1.5 block text-[28px] leading-none font-bold tracking-[-0.02em] text-white">{value}</span>
       {sub && <span className="mt-1.5 block truncate text-[12px] text-white/80">{sub}</span>}
     </>
   );
-  const cls = "block min-w-0 rounded-xl border border-white/15 bg-white/10 px-3.5 py-3 backdrop-blur-sm transition";
+  const cls = "hero-stat block min-w-0 rounded-2xl border border-white/15 px-3.5 py-3 backdrop-blur-md";
   return href ? (
-    <a href={href} className={`${cls} hover:bg-white/15`}>
+    <a href={href} className={cls}>
       {body}
     </a>
   ) : (
@@ -128,10 +128,11 @@ export function TrackerCard({ v, today }: { v: TrackerView; today: string }) {
   const max = Math.max(...v.stages.map((s) => s.count), 1);
   const stale = v.asOf && v.asOf < today;
   return (
-    <article className="flex min-w-0 flex-col rounded-2xl border border-line bg-surface p-4 shadow-card">
+    <article className="card-sheen lift relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface p-4 shadow-card">
+      <span className="absolute inset-x-0 top-0 h-[3px]" style={{ background: `linear-gradient(90deg, ${color}, color-mix(in srgb, ${color} 25%, transparent))` }} aria-hidden />
       <header className="min-w-0">
         <p className="flex items-center gap-1.5 text-[11.5px] font-medium tracking-wide text-muted uppercase">
-          <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
+          <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: color, boxShadow: `0 0 0 3px color-mix(in srgb, ${color} 18%, transparent)` }} aria-hidden />
           {v.tracker.group}
         </p>
         <h3 className="mt-0.5 text-[14px] leading-snug font-semibold text-ink">
@@ -146,7 +147,7 @@ export function TrackerCard({ v, today }: { v: TrackerView; today: string }) {
       </header>
       <div className="mt-2 flex items-end justify-between gap-2">
         <p className="leading-none">
-          <span className="tnum text-[26px] font-semibold text-ink">{n(v.total)}</span>
+          <span className="tnum text-[28px] font-bold tracking-[-0.02em] text-ink">{n(v.total)}</span>
           <span className="ml-1.5 text-[12px] text-muted">{v.tracker.unit}</span>
         </p>
         <span className="flex flex-col items-end gap-0.5">
@@ -199,8 +200,11 @@ export function TrackerCard({ v, today }: { v: TrackerView; today: string }) {
 
 export function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
-    <div className="mt-7 mb-3 flex flex-wrap items-end justify-between gap-2">
-      <h2 className="text-[13px] font-semibold tracking-wide text-muted uppercase">{children}</h2>
+    <div className="mt-8 mb-3 flex flex-wrap items-center justify-between gap-2">
+      <h2 className="flex items-center gap-2.5 text-[12.5px] font-semibold tracking-[0.08em] text-ink-2 uppercase">
+        <span className="brand-grad h-3.5 w-1 rounded-full" aria-hidden />
+        {children}
+      </h2>
       {aside && <div className="text-[12px] text-muted">{aside}</div>}
     </div>
   );

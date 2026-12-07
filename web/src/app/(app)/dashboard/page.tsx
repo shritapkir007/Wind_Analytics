@@ -91,12 +91,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <div className="fade-in">
       {/* ---------------- hero ---------------- */}
-      <section className="wind-hero relative overflow-hidden rounded-3xl px-5 py-6 text-white shadow-card md:px-8 md:py-7" aria-labelledby="dash-title">
+      <section className="wind-hero relative overflow-hidden rounded-3xl border border-white/10 px-5 py-6 text-white md:px-8 md:py-8" aria-labelledby="dash-title">
         <Turbines className="pointer-events-none absolute top-14 right-[-20px] hidden sm:block h-[130px] w-[270px] text-white/40 sm:right-[-10px] md:top-12 md:h-[170px] md:w-[360px] md:text-white/55" />
         <div className="relative flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-[12px] font-medium tracking-[0.14em] text-white/70 uppercase">Wind Analytics · Command Center</p>
-            <h1 id="dash-title" className="mt-1 text-[26px] font-semibold tracking-tight md:text-[30px]">
+            <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold tracking-[0.14em] text-white/85 uppercase backdrop-blur-sm"><span className="h-1.5 w-1.5 rounded-full bg-[#22d3ee] shadow-[0_0_8px_#22d3ee]" aria-hidden />Wind Analytics · Command Center</p>
+            <h1 id="dash-title" className="mt-3 bg-gradient-to-r from-white via-white to-[#a5f3fc] bg-clip-text text-[28px] font-bold tracking-[-0.025em] text-transparent md:text-[34px]">
               {now}
             </h1>
             <p className="mt-1 text-[13px] text-white/80">
@@ -106,7 +106,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </div>
           <AutoRefresh seconds={60} />
         </div>
-        <div className="relative mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+        <div className="relative mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
           <HeroStat label={day === today ? "Present today" : `Present ${fmtDate(day)}`} value={fmtNum(hc.present, 1)} sub={`of ${hc.active} · ${hc.wfh} WFH`} href={`/attendance${qs(sp)}`} />
           <HeroStat label="On leave" value={fmtNum(hc.onLeave)} sub={hc.unplannedLeave ? `${hc.unplannedLeave} unplanned` : "planned"} href={`/attendance${qs(sp)}`} />
           <HeroStat label="Absent (LoP)" value={fmtNum(hc.absent)} sub={hc.noOutputLogged ? `${hc.noOutputLogged} not logged yet` : "everyone logged"} />
@@ -169,7 +169,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 const late = s.etd && s.etd < today;
                 const soon = s.etd && !late && s.etd <= addDays(today, 2);
                 return (
-                  <li key={s.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-5 py-3">
+                  <li key={s.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-5 py-3 transition-colors hover:bg-[color-mix(in_srgb,var(--accent)_4%,transparent)]">
                     <span className="min-w-0">
                       <span className="block truncate text-[13.5px] font-medium text-ink">{s.site}</span>
                       <span className="block truncate text-[12px] text-ink-2">
@@ -206,7 +206,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           ) : (
             <ul className="grid gap-2 px-5 pb-5 sm:grid-cols-2 lg:grid-cols-3">
               {processes.map(({ info, qty, people }) => (
-                <li key={info.column} className="flex items-center gap-3 rounded-xl bg-surface-2 px-3 py-2">
+                <li key={info.column} className="flex items-center gap-3 rounded-xl border border-line bg-surface-2 px-3 py-2">
                   <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: FAMILY_COLOR[info.family] }} aria-hidden />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] text-ink">{info.label}</span>
@@ -281,7 +281,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                       <span className="tnum text-[13px] font-semibold text-ink">{fmtPct(pct)}</span>
                     </div>
                     <div className="relative mt-1 h-2 rounded-full bg-surface-2" title={`${team}: ${fmtPct(pct)} (${fmtNum(t.targetDays, 1)} target-days / ${fmtNum(t.presentDays, 1)} present days)`}>
-                      <span className="absolute inset-y-0 left-0 rounded-full bg-[var(--s1)]" style={{ width: `${w}%` }} />
+                      <span className="brand-grad absolute inset-y-0 left-0 rounded-full" style={{ width: `${w}%` }} />
                       <span className="absolute -top-1 -bottom-1 w-[2px] bg-ink-2" style={{ left: `${100 / 1.3}%` }} aria-hidden />
                     </div>
                   </li>
@@ -312,7 +312,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <CardBody>
             <ul className="grid grid-cols-3 gap-2">
               {streams.map((st) => (
-                <li key={st.stream} className="rounded-xl bg-surface-2 p-2.5">
+                <li key={st.stream} className="rounded-xl border border-line bg-surface-2 p-2.5">
                   <span className="block text-[11.5px] text-muted">{st.stream}</span>
                   <span className="tnum block text-[18px] font-semibold text-ink">{fmtNum(st.delivered)}</span>
                   <span className="block text-[11px] text-ink-2">delivered</span>

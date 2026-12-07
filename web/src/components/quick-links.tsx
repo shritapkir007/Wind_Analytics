@@ -29,9 +29,12 @@ export function QuickLinks({ query, mode, role }: { query: string; mode: "sheets
         <Link
           key={href}
           href={`${href}${keep ? query : ""}`}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-[13px] font-medium text-ink shadow-card transition hover:border-accent hover:text-accent"
+          className="lift group inline-flex h-9 items-center gap-2 rounded-xl border border-line bg-surface pr-3 pl-1.5 text-[13px] font-medium text-ink shadow-card hover:text-accent"
         >
-          <Icon size={15} aria-hidden /> {label}
+          <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-accent-soft text-accent transition group-hover:bg-accent group-hover:text-white">
+            <Icon size={14} aria-hidden />
+          </span>
+          {label}
         </Link>
       ))}
     </nav>

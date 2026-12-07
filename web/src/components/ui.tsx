@@ -9,7 +9,7 @@ export function cn(...a: Parameters<typeof clsx>) {
 
 export function Card({ children, className, id }: { children: ReactNode; className?: string; id?: string }) {
   return (
-    <section id={id} className={cn("min-w-0 rounded-2xl border border-line bg-surface shadow-card", className)}>
+    <section id={id} className={cn("card-sheen min-w-0 rounded-2xl border border-line bg-surface shadow-card", className)}>
       {children}
     </section>
   );
@@ -19,7 +19,7 @@ export function CardHeader({ title, subtitle, actions, info }: { title: ReactNod
   return (
     <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4 pb-3">
       <div className="min-w-0">
-        <h2 className="flex items-center gap-1.5 text-[15px] font-semibold text-ink">
+        <h2 className="flex items-center gap-1.5 text-[15px] font-semibold tracking-[-0.01em] text-ink">
           {title}
           {info && <InfoTip>{info}</InfoTip>}
         </h2>
@@ -50,9 +50,10 @@ export function InfoTip({ children, label = "How this is calculated", align = "l
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-[22px] font-semibold tracking-tight text-ink">{title}</h1>
+        <span className="brand-grad mb-2.5 block h-1 w-10 rounded-full" aria-hidden />
+        <h1 className="text-grad text-[26px] leading-tight font-bold tracking-[-0.02em]">{title}</h1>
         {subtitle && <p className="mt-1 text-[13.5px] text-ink-2">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -80,7 +81,7 @@ const DOTS: Record<Tone, string> = {
 
 export function Badge({ children, tone = "neutral", dot = true, className }: { children: ReactNode; tone?: Tone; dot?: boolean; className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-medium", TONES[tone], className)}>
+    <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-medium ring-1 ring-inset ring-[color-mix(in_srgb,currentColor_16%,transparent)]", TONES[tone], className)}>
       {dot && <span className={cn("h-1.5 w-1.5 rounded-full", DOTS[tone])} aria-hidden />}
       {children}
     </span>
@@ -119,18 +120,19 @@ export function KpiCard({ label, value, unit, sub, delta, href, formula, tone = 
   const body = (
     <div
       className={cn(
-        "group relative flex h-full flex-col justify-between gap-2 rounded-2xl border bg-surface p-4 shadow-card transition",
-        href && "hover:-translate-y-px hover:border-line-strong hover:shadow-md",
+        "card-sheen group relative flex h-full flex-col justify-between gap-2 overflow-hidden rounded-2xl border bg-surface p-4 shadow-card",
+        href && "lift",
         tone === "critical" ? "border-[color-mix(in_srgb,var(--critical)_35%,transparent)]" : tone === "warning" ? "border-[color-mix(in_srgb,var(--warning)_45%,transparent)]" : "border-line",
       )}
     >
+      <span className={cn("absolute inset-x-0 top-0 h-[3px]", tone === "critical" ? "bg-critical" : tone === "warning" ? "bg-warning" : tone === "good" ? "bg-good" : "brand-grad opacity-80")} aria-hidden />
       <div className="flex items-start justify-between gap-2">
         <span className="text-[12.5px] font-medium text-ink-2">{label}</span>
         {tone === "critical" && <Badge tone="critical">Attention</Badge>}
         {tone === "warning" && <Badge tone="warning">Watch</Badge>}
       </div>
       <div className="flex items-baseline gap-1.5">
-        <span className="text-[26px] font-semibold leading-none tracking-tight text-ink">{value}</span>
+        <span className="tnum text-[28px] font-bold leading-none tracking-[-0.02em] text-ink">{value}</span>
         {unit && <span className="text-[13px] text-muted">{unit}</span>}
       </div>
       <div className="flex min-h-[18px] flex-col gap-0.5">
@@ -159,7 +161,7 @@ export function KpiCard({ label, value, unit, sub, delta, href, formula, tone = 
 
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line-strong px-6 py-10 text-center">
+    <div className="flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line-strong bg-[color-mix(in_srgb,var(--surface-2)_55%,transparent)] px-6 py-10 text-center">
       <p className="text-[14px] font-medium text-ink">{title}</p>
       {children && <p className="max-w-md text-[13px] text-ink-2">{children}</p>}
     </div>
@@ -186,7 +188,7 @@ export function ButtonLink({ href, children, variant = "secondary" }: { href: st
       href={href}
       className={cn(
         "inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition",
-        variant === "primary" ? "bg-accent text-accent-ink hover:opacity-90" : "border border-line-strong bg-surface text-ink hover:bg-surface-2",
+        variant === "primary" ? "btn-brand bg-accent text-white" : "border border-line-strong bg-surface text-ink shadow-[0_1px_2px_rgba(16,24,40,0.05)] hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--border-strong))] hover:bg-surface-2",
       )}
     >
       {children}
@@ -195,13 +197,13 @@ export function ButtonLink({ href, children, variant = "secondary" }: { href: st
 }
 
 export const btn = {
-  primary: "inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3 text-[13px] font-medium text-accent-ink transition hover:opacity-90 disabled:opacity-50",
-  secondary: "inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-[13px] font-medium text-ink transition hover:bg-surface-2 disabled:opacity-50",
+  primary: "btn-brand inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-[13px] font-semibold text-white transition disabled:opacity-50",
+  secondary: "inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-[13px] font-medium text-ink shadow-[0_1px_2px_rgba(16,24,40,0.05)] transition hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--border-strong))] hover:bg-surface-2 disabled:opacity-50",
   ghost: "inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-ink-2 transition hover:bg-surface-2",
 };
 
 export const input =
-  "h-9 w-full rounded-lg border border-line-strong bg-surface px-3 text-[13px] text-ink placeholder:text-muted focus:border-accent focus:outline-none";
+  "h-9 w-full rounded-lg border border-line-strong bg-surface px-3 text-[13px] text-ink shadow-[inset_0_1px_2px_rgba(16,24,40,0.04)] transition placeholder:text-muted focus:border-accent focus:ring-4 focus:ring-[color-mix(in_srgb,var(--accent)_16%,transparent)] focus:outline-none";
 
 export function Table({ children, className }: { children: ReactNode; className?: string }) {
   return (
@@ -210,5 +212,5 @@ export function Table({ children, className }: { children: ReactNode; className?
     </div>
   );
 }
-export const th = "sticky top-0 z-[1] border-b border-line bg-surface shadow-[inset_0_-1px_0_var(--color-line)] px-3 py-2 text-[12px] font-medium whitespace-nowrap text-ink-2";
-export const td = "border-b border-line px-3 py-2 align-middle text-ink";
+export const th = "sticky top-0 z-[1] border-b border-line bg-surface-2 shadow-[inset_0_-1px_0_var(--color-line)] px-3 py-2.5 text-[11.5px] font-semibold tracking-[0.04em] whitespace-nowrap text-ink-2 uppercase";
+export const td = "border-b border-line px-3 py-2 align-middle text-ink transition-colors [tr:hover>&]:bg-[color-mix(in_srgb,var(--accent)_5%,transparent)]";
