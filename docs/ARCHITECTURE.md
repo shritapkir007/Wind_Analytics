@@ -365,6 +365,15 @@ Apache ECharts, TanStack Table, Drizzle ORM, Supabase Postgres, Auth.js (Google,
 claim + server-side domain check), zod, exceljs / papaparse, server-rendered PDF.
 Roles: admin, manager, lead, viewer (the employee-login role is reserved for later).
 
+Look and feel (decision 7 Dec 2026): one theme layer drives every page. Colours, depth and
+gradients are CSS variables in `web/src/app/globals.css` (light, plus dark under both
+`prefers-color-scheme` and `data-theme="dark"`): a soft aurora page background, cards with a
+top sheen and layered shadow, a blue-to-cyan brand gradient (`.brand-grad`, `.btn-brand`),
+a glass header (`.glass`), a navy sidebar with a glowing active item, and `.lift` hover on
+clickable cards. Shared pieces (`Card`, `PageHeader`, `KpiCard`, `Badge`, `btn`, `input`,
+`th`/`td`) live in `web/src/components/ui.tsx`, so restyling there changes the whole app.
+Motion (card lift, staggered fade-in, turning rotors) is off under `prefers-reduced-motion`.
+
 ## 9. Testing & validation
 
 * Unit tests for every parser (date formats, codes, prose timestamps) and every KPI.

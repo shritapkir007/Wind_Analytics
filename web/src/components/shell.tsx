@@ -97,10 +97,10 @@ function NavLinks({ collapsed, alertCount, nav, onNavigate }: { collapsed: boole
         onClick={onNavigate}
         title={collapsed ? label : undefined}
         aria-current={active ? "page" : undefined}
-        className={`group relative flex h-10 items-center gap-3 rounded-lg px-3 text-[13.5px] font-medium transition ${active ? "bg-sidebar-2 text-white" : "text-sidebar-ink hover:bg-sidebar-2/70 hover:text-white"}`}
+        className={`group relative flex h-10 items-center gap-3 rounded-xl px-3 text-[13.5px] font-medium transition ${active ? "nav-active text-white" : "text-sidebar-ink hover:bg-white/[0.06] hover:text-white"}`}
       >
-        {active && <span className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r bg-[var(--s1)]" aria-hidden />}
-        <Icon size={18} className="shrink-0" aria-hidden />
+        {active && <span className="nav-active-bar absolute top-2 bottom-2 left-0 w-[3px] rounded-r" aria-hidden />}
+        <Icon size={18} className={`shrink-0 transition ${active ? "text-[#9cc0ff]" : "opacity-80 group-hover:opacity-100"}`} aria-hidden />
         {!collapsed && <span className="truncate">{label}</span>}
         {href === "/approvals" && nav.pending > 0 && (
           <span className={`tnum ml-auto rounded-full bg-warning px-1.5 text-[11px] leading-5 font-semibold text-ink ${collapsed ? "absolute top-1 right-1 px-1 text-[10px] leading-4" : ""}`}>{nav.pending > 99 ? "99+" : nav.pending}</span>
@@ -132,12 +132,12 @@ function NavLinks({ collapsed, alertCount, nav, onNavigate }: { collapsed: boole
 function Brand({ collapsed }: { collapsed: boolean }) {
   return (
     <div className="flex h-16 items-center gap-2.5 px-4">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--s1)] text-white">
+      <span className="brand-grad flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white shadow-[0_0_0_1px_rgba(255,255,255,0.12),0_8px_20px_-6px_rgba(59,108,240,0.7)]">
         <Wind size={18} aria-hidden />
       </span>
       {!collapsed && (
         <span className="leading-tight">
-          <span className="block text-[14px] font-semibold text-white">Wind Ops</span>
+          <span className="block text-[15px] font-semibold tracking-[-0.01em] text-white">Wind Ops</span>
           <span className="block text-[11px] text-sidebar-ink">Team operations</span>
         </span>
       )}
@@ -195,12 +195,12 @@ export function Shell({
   return (
     <div className="flex min-h-screen">
       {/* desktop sidebar */}
-      <aside className={`sticky top-0 hidden h-screen shrink-0 flex-col bg-sidebar transition-[width] duration-200 lg:flex ${collapsed ? "w-[68px]" : "w-[248px]"}`}>
+      <aside className={`sidebar-bg sticky top-0 hidden h-screen shrink-0 flex-col bg-sidebar transition-[width] duration-200 lg:flex ${collapsed ? "w-[68px]" : "w-[248px]"}`}>
         <Brand collapsed={collapsed} />
         <div className="flex-1 overflow-y-auto py-2">
           <NavLinks collapsed={collapsed} alertCount={alertCount} nav={nav} />
         </div>
-        <button type="button" onClick={toggleCollapsed} className="m-2 flex h-9 items-center gap-2 rounded-lg px-3 text-[12.5px] text-sidebar-ink hover:bg-sidebar-2 hover:text-white" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}>
+        <button type="button" onClick={toggleCollapsed} className="m-2 flex h-9 items-center gap-2 rounded-xl px-3 text-[12.5px] text-sidebar-ink hover:bg-white/[0.06] hover:text-white" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}>
           {collapsed ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
           {!collapsed && "Collapse"}
         </button>
@@ -209,8 +209,8 @@ export function Shell({
       {/* mobile drawer */}
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-[270px] flex-col bg-sidebar fade-in">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setOpen(false)} />
+          <aside className="sidebar-bg absolute inset-y-0 left-0 flex w-[270px] flex-col bg-sidebar fade-in">
             <div className="flex items-center justify-between pr-2">
               <Brand collapsed={false} />
               <button type="button" onClick={() => setOpen(false)} className="rounded-lg p-2 text-sidebar-ink hover:bg-sidebar-2" aria-label="Close navigation">
@@ -223,7 +223,7 @@ export function Shell({
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-40 flex h-16 items-center gap-3 border-b border-line bg-page/85 px-4 backdrop-blur md:px-6">
+        <header className="glass sticky top-0 z-40 flex h-16 items-center gap-3 border-b border-line px-4 md:px-6">
           <button type="button" onClick={() => setOpen(true)} className="rounded-lg p-2 text-ink-2 hover:bg-surface-2 lg:hidden" aria-label="Open navigation">
             <Menu size={18} />
           </button>
@@ -232,20 +232,20 @@ export function Shell({
             <label htmlFor="global-search" className="sr-only">
               Search employees, IDs, tasks, leave requests, processes or dates
             </label>
-            <input id="global-search" name="q" placeholder="Search name, ID, task, leave, process, date…" className="h-9 w-full rounded-lg border border-line-strong bg-surface pr-3 pl-9 text-[13px] text-ink placeholder:text-muted focus:border-accent focus:outline-none" />
+            <input id="global-search" name="q" placeholder="Search name, ID, task, leave, process, date…" className="h-9 w-full rounded-xl border border-line bg-surface/80 pr-3 pl-9 text-[13px] text-ink shadow-[inset_0_1px_2px_rgba(16,24,40,0.04)] transition placeholder:text-muted focus:border-accent focus:bg-surface focus:ring-4 focus:ring-[color-mix(in_srgb,var(--accent)_16%,transparent)] focus:outline-none" />
           </form>
           <div className="ml-auto flex items-center gap-2">
-            <Link href="/data-sources" title={sync.title} className="hidden items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-[12px] text-ink-2 hover:bg-surface-2 sm:flex">
-              <span className={`h-2 w-2 rounded-full ${dot}`} aria-hidden />
+            <Link href="/data-sources" title={sync.title} className="hidden items-center gap-2 rounded-full border border-line bg-surface/70 px-3 py-1.5 text-[12px] font-medium text-ink-2 shadow-card transition hover:bg-surface sm:flex">
+              <span className={`h-2 w-2 rounded-full ${dot} ring-[3px] ring-[color-mix(in_srgb,var(--ink)_7%,transparent)]`} aria-hidden />
               <span className="sr-only">Sync status:</span>
               {syncing ? "Syncing…" : sync.label}
             </Link>
-            <button type="button" onClick={toggleTheme} className="rounded-lg p-2 text-ink-2 hover:bg-surface-2" aria-label="Toggle dark mode">
+            <button type="button" onClick={toggleTheme} className="rounded-xl border border-transparent p-2 text-ink-2 transition hover:border-line hover:bg-surface" aria-label="Toggle dark mode">
               {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
             </button>
             <details className="relative">
               <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg p-1 hover:bg-surface-2 [&::-webkit-details-marker]:hidden" aria-label="Account">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-soft text-[12px] font-semibold text-accent">
+                <span className="brand-grad flex h-8 w-8 items-center justify-center rounded-full text-[12px] font-semibold text-white ring-2 ring-surface shadow-[0_4px_12px_-4px_color-mix(in_srgb,var(--accent)_70%,transparent)]">
                   {user.name
                     .split(/\s+/)
                     .map((s) => s[0])
@@ -254,7 +254,7 @@ export function Shell({
                     .toUpperCase()}
                 </span>
               </summary>
-              <div className="absolute right-0 mt-2 w-60 rounded-xl border border-line-strong bg-surface p-3 shadow-lg">
+              <div className="fade-in absolute right-0 mt-2 w-60 rounded-2xl border border-line bg-surface p-3 shadow-lift">
                 <p className="text-[13px] font-medium text-ink">{user.name}</p>
                 <p className="truncate text-[12px] text-ink-2">{user.email}</p>
                 <p className="mt-1 text-[12px] text-muted capitalize">Role: {user.role}</p>
