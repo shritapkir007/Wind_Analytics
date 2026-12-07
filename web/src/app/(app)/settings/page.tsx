@@ -98,12 +98,12 @@ export default async function Settings() {
                   ["slack", "Slack", s.notifications.slack.enabled, s.notifications.slack.webhookConfigured, "SLACK_WEBHOOK_URL"],
                   ["teams", "Microsoft Teams", s.notifications.teams.enabled, s.notifications.teams.webhookConfigured, "TEAMS_WEBHOOK_URL"],
                 ].map(([k, l, en, conf, env]) => (
-                  <li key={String(k)} className="flex items-center justify-between gap-3 rounded-xl border border-line p-3">
+                  <li key={String(k)} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl border border-line p-3">
                     <label className="flex items-center gap-2">
                       <input type="checkbox" name={`notify_${k}`} defaultChecked={Boolean(en)} className="h-4 w-4 accent-[var(--accent)]" />
                       <span className="font-medium text-ink">{String(l)}</span>
                     </label>
-                    {conf ? <Badge tone="good">Webhook configured</Badge> : <Badge>Set {String(env)} on the server</Badge>}
+                    {conf ? <Badge tone="good">Webhook configured</Badge> : <Badge className="max-w-full whitespace-normal break-words">Set {String(env)} on the server</Badge>}
                   </li>
                 ))}
                 <li className="rounded-xl border border-dashed border-line-strong p-3 text-ink-2">Email and WhatsApp need an authorised provider (e.g. Google Workspace SMTP relay, WhatsApp Business API). The channel interface is ready in <code>src/lib/notify.ts</code>.</li>
