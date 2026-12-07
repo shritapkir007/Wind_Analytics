@@ -22,6 +22,7 @@ describe("Asana counting rules (decision 2 Dec)", () => {
           t("Analysis", "Blade External", "Zeitview", "Nordex Energy"),
           t("FQC", "Blade External", "Zeitview", "Nordex"),
           t("FQC", "Blade External", "Zeitview", "GE"),
+          t("FQC", "Tower/Transition Piece", "Zeitview", "GE"), // towers count with External (decision 7 Dec)
           t("Prescreen", "Blade Internal"),
           t("Analysis", "Blade Internal"),
           t("FQC", "Blade Internal"),
@@ -32,7 +33,7 @@ describe("Asana counting rules (decision 2 Dec)", () => {
       },
       known,
     );
-    expect([get(rows, "ext", "prescreen"), get(rows, "ext", "zv_analysis"), get(rows, "ext", "accurance_analysis"), get(rows, "ext", "nordex_analysis"), get(rows, "ext", "nordex_fqc"), get(rows, "ext", "fqc")]).toEqual([2, 2, 1, 1, 1, 1]); // a Vindson task counts in ZV Analysis
+    expect([get(rows, "ext", "prescreen"), get(rows, "ext", "zv_analysis"), get(rows, "ext", "accurance_analysis"), get(rows, "ext", "nordex_analysis"), get(rows, "ext", "nordex_fqc"), get(rows, "ext", "fqc")]).toEqual([2, 2, 1, 1, 1, 2]); // a Vindson task counts in ZV Analysis
     expect([get(rows, "int", "prescreen_analysis"), get(rows, "int", "fqc"), get(rows, "zdt", "prescreen_analysis"), get(rows, "zdt", "fqc")]).toEqual([2, 1, 1, 0]);
     expect([get(rows, "pipeline", "_other_inspection_type"), get(rows, "pipeline", "_no_inspection_type")]).toEqual([1, 1]);
     // quality issues are not taken from the pipeline
