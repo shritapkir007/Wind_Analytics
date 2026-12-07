@@ -508,7 +508,7 @@ wins). Rules live in `web/src/lib/asana/boards.ts`:
 
 | Tracker | Asana board | Rule |
 |---|---|---|
-| External / Internal / ZDT Blade | Wind Analysis Pipeline | sections Prescreen / Analysis / FQC, split by *Inspection Type - Wind*. External Analysis by *Analysis Team_W* (Accurance → Accurance Analysis; any other team or none → ZV Analysis. A separate Vindson stage was removed on 4 Dec: no tasks had it); Client contains "Nordex" → Nordex Analysis / Nordex FQC |
+| External / Internal / ZDT Blade | Wind Analysis Pipeline | sections Prescreen / Analysis / FQC, split by *Inspection Type - Wind*. External Analysis by *Analysis Team_W* (Accurance → Accurance Analysis; any other team or none → ZV Analysis. A separate Vindson stage was removed on 4 Dec: no tasks had it); Client contains "Nordex" → Nordex Analysis / Nordex FQC. Inspection type *Tower/Transition Piece* counts with Blade External (decision 7 Dec), e.g. in External FQC |
 | Quality Issues (all three) + External QIs | Wind – Quality Issues | by *Inspection Type*; stages Engineering – Needs Review, Ops – Action Needed, Product Related, Resolved/Reviewed Ready for Analysis, **Awaiting Recapture/Reupload** (own stage); Duplicate/Cancelled not counted |
 | Internal Data Process | Internals Holding Queue | Pending Upload, Data Available in G-Drive, Pre-Processing, Pilot Uploader |
 | ZDT Data Process | ZDT Holding Queue | **Pending Upload** (new), Pre-Processing, Pilot Uploader |

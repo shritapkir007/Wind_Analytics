@@ -93,7 +93,8 @@ const SECTION_STAGE: Record<string, Record<string, string>> = {
 /** Tracker fed by a board whose sections map one-to-one to stages. */
 const BOARD_TRACKER: Record<string, string> = { int_hq: "int_dp", zdt_hq: "zdt_dp", skyspecs: "skyspecs", critical: "critical", missed: "missed", accurance_missed: "accurance_missed" };
 
-const TYPE_TRACKER: Record<string, "ext" | "int" | "zdt"> = { bladeexternal: "ext", bladeinternal: "int", bladezdt: "zdt" };
+// Tower / transition-piece inspections are external work: counted with Blade External (decision 7 Dec).
+const TYPE_TRACKER: Record<string, "ext" | "int" | "zdt"> = { bladeexternal: "ext", bladeinternal: "int", bladezdt: "zdt", towertransitionpiece: "ext" };
 
 const PIPELINE_SECTIONS = new Set(["prescreen", "analysis", "fqc"]);
 
