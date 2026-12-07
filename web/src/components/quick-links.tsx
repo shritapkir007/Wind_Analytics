@@ -12,7 +12,7 @@ export function QuickLinks({ query, mode, role }: { query: string; mode: "sheets
     { href: "/employees", label: "People performance", icon: Users, keep: true },
     { href: "/reports", label: "Reports & exports", icon: BarChart3, keep: true },
     { href: "/asana", label: "Asana explorer", icon: ListFilter, keep: false },
-    { href: "/priority", label: "Priority sites", icon: Flag, keep: false },
+    { href: "/priority", label: "Sites", icon: Flag, keep: false },
     { href: "/tasks", label: "Tasks", icon: ListChecks, keep: true },
     { href: "/alerts", label: "Alerts", icon: Bell, keep: true },
     ...(mode === "app" ? [{ href: "/me", label: "My workspace", icon: PencilLine, keep: false }] : []),

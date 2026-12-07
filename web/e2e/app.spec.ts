@@ -114,7 +114,7 @@ test("priority sites are kept in the app while it reads the sheets; open ones sh
   page.on("dialog", (d) => d.accept());
   const name = `E2E Ridge ${Date.now().toString(36)}`;
   await page.goto("/priority");
-  await expect(page.getByRole("heading", { name: "Priority sites" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sites", exact: true })).toBeVisible();
   await page.locator("#edit").getByLabel("Site", { exact: true }).fill(name);
   await page.locator("#edit").getByLabel("Customer", { exact: true }).fill("Vestas");
   await page.locator("#edit").getByLabel("Requested by (Ops)", { exact: true }).fill("Daniel");
@@ -159,6 +159,19 @@ test("priority sites are kept in the app while it reads the sheets; open ones sh
   await page.goto("/priority");
   await page.getByRole("button", { name: `Remove ${name}` }).click();
   await expect(page.getByRole("row", { name: new RegExp(name) })).toHaveCount(0);
+});
+
+test("Sites has a Priority tab and an All Asana sites tab", async ({ page }) => {
+  await page.goto("/priority");
+  await expect(page.getByRole("link", { name: "Priority sites", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.getByRole("link", { name: "All Asana sites", exact: true }).click();
+  await expect(page).toHaveURL(/view=asana/);
+  await expect(page.getByRole("heading", { name: "All Asana sites" })).toBeVisible();
+  await expect(page.locator("#df-customer")).toBeVisible();
+  await expect(page.getByLabel("Open work in")).toBeVisible();
+  // filters keep the tab
+  await page.getByLabel("Open work in").selectOption("all");
+  await expect(page).toHaveURL(/view=asana.*scope=all|scope=all.*view=asana/);
 });
 
 test("dashboard filter bar drives every card and quick links keep the filters", async ({ page }) => {

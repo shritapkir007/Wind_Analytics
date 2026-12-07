@@ -10,6 +10,7 @@ import { Badge, Card, CardBody, CardHeader, PageHeader, Table, td, th } from "@/
 import { DeletePrioritySite, MarkSiteComplete, PrioritySiteForm } from "@/components/entry/forms";
 import { AutoSubmitForm } from "@/components/auto-submit";
 import { MultiSelect } from "@/components/multi-select";
+import { AsanaSitesTab } from "./asana-sites";
 
 export const dynamic = "force-dynamic";
 
@@ -47,10 +48,29 @@ function href(f: SiteFilters, change: Record<string, string | string[] | undefin
   return `/priority${q ? `?${q}` : ""}`;
 }
 
+/** Priority (the fast-track list) | All Asana sites (every site with open Asana work). */
+function Tabs({ active }: { active: "priority" | "asana" }) {
+  const tab = (on: boolean) => `inline-flex h-9 items-center rounded-lg px-3 text-[13px] font-medium ${on ? "bg-accent text-accent-ink" : "border border-line-strong bg-surface text-ink hover:bg-surface-2"}`;
+  return (
+    <nav aria-label="Sites views" className="mb-4 flex flex-wrap gap-2">
+      <Link href="/priority" className={tab(active === "priority")} aria-current={active === "priority" ? "page" : undefined}>Priority sites</Link>
+      <Link href="/priority?view=asana" className={tab(active === "asana")} aria-current={active === "asana" ? "page" : undefined}>All Asana sites</Link>
+    </nav>
+  );
+}
+
 export default async function Priority({ searchParams }: { searchParams: Promise<SP> }) {
+  const sp = await searchParams;
+  if (sp.view === "asana")
+    return (
+      <div className="fade-in">
+        <PageHeader title="Sites" subtitle="Every site with open work in Asana: its customer, inspection type and analysis team, read live on every sync. Copy the names, e.g. to give a third-party team access." />
+        <Tabs active="asana" />
+        <AsanaSitesTab sp={sp} />
+      </div>
+    );
   const user = await currentUser();
   const edit = can(user, "lead");
-  const sp = await searchParams;
   const today = todayIST();
   const [sites, names] = await Promise.all([prioritySites(), edit ? asanaSites() : Promise.resolve([])]);
   const editing = edit && typeof sp.edit === "string" ? sites.find((s) => s.id === sp.edit) : undefined;
@@ -69,10 +89,11 @@ export default async function Priority({ searchParams }: { searchParams: Promise
   return (
     <div className="fade-in">
       <PageHeader
-        title="Priority sites"
+        title="Sites"
         subtitle={`${open.length} open · sites the Ops coordinators asked to fast-track. WTG counts are read live from Asana; the list is kept here (it replaces the Priority tab of the Inventory sheet).`}
         actions={edit ? <a href="#edit" className="inline-flex h-9 items-center rounded-lg bg-accent px-3 text-[13px] font-medium text-accent-ink">+ Add site</a> : null}
       />
+      <Tabs active="priority" />
       <div className="grid gap-4">
         <Card>
           <CardBody>
@@ -135,7 +156,7 @@ export default async function Priority({ searchParams }: { searchParams: Promise
         </Card>
 
         <Card>
-          <CardHeader title="Sites" subtitle="Prescreen, Analysis and FQC = WTGs being worked in those sections of the Wind Analysis Pipeline · QI = open tasks on Wind – Quality Issues (a WTG with a quality issue counts in QI only) · WTGs = Prescreen + Analysis + FQC" />
+          <CardHeader title="Priority sites" subtitle="Prescreen, Analysis and FQC = WTGs being worked in those sections of the Wind Analysis Pipeline · QI = open tasks on Wind – Quality Issues (a WTG with a quality issue counts in QI only) · WTGs = Prescreen + Analysis + FQC" />
           <Table className="max-h-[70vh] overflow-y-auto">
             <thead>
               <tr>
