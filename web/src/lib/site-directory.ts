@@ -39,19 +39,20 @@ export interface DirSite {
   /** Open tasks in the scope. */
   tasks: number;
   /**
-   * One Insights link per site inspection, most recent first (a site can have several). Each is the
-   * Core Insights Link of that inspection's newest task, exactly as Asana stores it: it opens the
-   * site's inspection page in Insights (Inspections › <site>, the WTG list).
+   * One Insights link per site inspection, most recent first by the newest task's Asana created
+   * date (a site can have several). Each opens the inspection's Assets list in Insights.
    */
   insights: string[];
 }
 
 /**
- * The site inspection a Core Insights Link belongs to (WTGs of one site inspection share
- * /inspections/<mission>/<site inspection>), or null for other links, e.g. the per-mission share
- * link. The link itself is used as stored: Insights needs its assetInspectionId to open the page.
+ * The site inspection page in Insights (Inspections › <site>, the Assets list) for a WTG's Core
+ * Insights Link. WTGs of one site inspection share /inspections/<mission>/<site inspection>; the
+ * page is .../assets?view=list&tab=assets&assetClass=Wind&oid=<organisation> (address given by
+ * the user, 8 Dec 2026). Without /assets Insights does not show the list, and with the
+ * assetInspectionId it opens that one WTG. Other links (e.g. the per-mission share link): null.
  */
-export function siteInspectionKey(url: string | null | undefined): string | null {
+export function siteInsightsUrl(url: string | null | undefined): string | null {
   if (!url) return null;
   let u: URL;
   try {
@@ -60,7 +61,11 @@ export function siteInspectionKey(url: string | null | undefined): string | null
     return null;
   }
   const m = u.pathname.match(/^\/inspections\/([A-Za-z0-9]+)\/([A-Za-z0-9]+)(?:\/|$)/);
-  return u.protocol === "https:" && m ? `${u.host}/${m[1]}/${m[2]}` : null;
+  if (u.protocol !== "https:" || !m) return null;
+  const q = new URLSearchParams({ view: "list", tab: "assets", assetClass: "Wind" });
+  const oid = u.searchParams.get("oid");
+  if (oid) q.set("oid", oid);
+  return `https://${u.host}/inspections/${m[1]}/${m[2]}/assets?${q}`;
 }
 
 const TYPE_ORDER = ["External", "Internal", "ZDT"];
@@ -87,11 +92,11 @@ export function buildSiteDirectory(tasks: DirTask[], scope: DirScope = "work"): 
     bump(a.customers, t.client);
     bump(a.types, t.inspectionType ? shortType(t.inspectionType) : null);
     bump(a.teams, t.analysisTeam);
-    const ik = siteInspectionKey(t.insightsUrl);
-    if (ik && t.insightsUrl) {
+    const site = siteInsightsUrl(t.insightsUrl);
+    if (site) {
       const on = t.createdOn ?? "";
-      const cur = a.insights.get(ik);
-      if (!cur || on > cur.on) a.insights.set(ik, { url: t.insightsUrl, on });
+      const cur = a.insights.get(site);
+      if (!cur || on > cur.on) a.insights.set(site, { url: site, on });
     }
     const sec = norm(t.section);
     if (t.board === "pipeline" && sec === "prescreen") a.prescreen++;
