@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CF, countStages, type OpenTask } from "@/lib/asana/boards";
+import { CF, countStages, splitWtg, type OpenTask } from "@/lib/asana/boards";
 import { TRACKERS } from "@/lib/pipeline";
 
 const known = Object.fromEntries(TRACKERS.map((t) => [t.id, t.stages.map((s) => s.id)]));
@@ -287,5 +287,16 @@ describe("Asana explorer", async () => {
     expect(late.total).toBe(3);
     expect(late.rows.map((r) => (r as { section: string }).section).sort()).toEqual(["Analysis", "FQC", "Prescreen"]);
     expect(exploreRows(all, { inWork: true }, today).total).toBe(5); // includes not-yet-late and undated work
+  });
+});
+
+describe("explorer: WTG ID and serial columns", () => {
+  it("splits Asana's \"WTG ID#\" into the WTG ID and the serial", () => {
+    expect(splitWtg("F-07 - 342206300")).toEqual({ id: "F-07", serial: "342206300" });
+    expect(splitWtg("HON-02 - HON-02")).toEqual({ id: "HON-02", serial: "HON-02" });
+    expect(splitWtg("T-25 - ")).toEqual({ id: "T-25", serial: null });
+    expect(splitWtg(" - 89836")).toEqual({ id: "89836", serial: null });
+    expect(splitWtg("WTG 105")).toEqual({ id: "WTG 105", serial: null });
+    expect(splitWtg(null)).toEqual({ id: null, serial: null });
   });
 });

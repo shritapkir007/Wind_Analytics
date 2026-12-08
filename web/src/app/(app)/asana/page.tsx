@@ -2,7 +2,7 @@ import Link from "next/link";
 import { AlertTriangle, ExternalLink, X } from "lucide-react";
 import { todayIST } from "@/lib/config";
 import { ANALYSIS_SECTION, explore, FILTER_FIELDS, NOT_SET, type Count, type ExplorerFilters, type FilterKey } from "@/lib/domain/asana-explorer";
-import { BOARDS, COUNTED_STATUSES } from "@/lib/asana/boards";
+import { BOARDS, COUNTED_STATUSES, splitWtg } from "@/lib/asana/boards";
 import { TRACKER } from "@/lib/pipeline";
 import { fmtDate } from "@/lib/domain/dates";
 import type { SP } from "@/lib/view";
@@ -236,6 +236,9 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
               initialSort={{ key: "due", desc: false }}
               columns={[
                 { key: "task", header: "Task" },
+                { key: "site", header: "Site" },
+                { key: "wtg", header: "WTG ID" },
+                { key: "serial", header: "Serial #", hideOnMobile: true },
                 { key: "insights", header: "Insights" },
                 { key: "board", header: "Board", hideOnMobile: true },
                 { key: "section", header: "Section" },
@@ -249,6 +252,9 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
               ]}
               rows={x.rows.map((r) => ({
                 task: { v: r.name, label: r.name, href: `https://app.asana.com/0/${BOARD_PROJECT[r.board]}/${r.gid}` },
+                site: r.site ?? "—",
+                wtg: splitWtg(r.wtg).id ?? "—",
+                serial: splitWtg(r.wtg).serial ?? "—",
                 insights: r.insightsUrl ? { v: r.insightsUrl, label: "Open\u00a0WTG\u00a0↗", href: r.insightsUrl, tone: "good" } : { v: null, label: "—" },
                 board: BOARD_LABEL[r.board] ?? r.board,
                 section: r.section,
