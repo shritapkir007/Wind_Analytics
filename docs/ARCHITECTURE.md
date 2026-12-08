@@ -348,7 +348,7 @@ app/
   (app)/output                 per-process/person output, deliveries (Active ZV), QI/rework
   (app)/tasks                  board + table, create/assign/update, workload
   (app)/employees/[email]      profile & performance; /employees/compare
-  (app)/reports                daily / weekly / monthly; export XLSX, CSV, PDF
+  (app)/reports                daily / weekly / monthly / custom; charts, findings, Asana chapter; export XLSX, CSV, PDF
   (app)/alerts                 feed + rules
   (app)/data-sources           sheets, sync runs, data-quality issues, "Sync now"
   (app)/settings               targets override, thresholds, users & roles
@@ -653,3 +653,32 @@ so the app reads Asana directly for everything that sheet held.
   Duplicate/Cancelled (22 + 49 + 12), which suggests the sheet put every QI not with Engineering
   under Ops. No Asana view gave 845. The app keeps its rules (§14), which are documented and
   repeatable.
+
+## 17. Advanced Reports (decision 8 Dec 2026)
+
+The Reports page and its exports are built by one function, `buildFullReport`
+(`web/src/lib/domain/report-full.ts`), so the page and the Excel / CSV / PDF files always agree.
+
+- **Comparison.** Every report is compared with the previous period of the same length (daily:
+  the day before; weekly: the week before; monthly / custom: the same number of days before).
+  Counts show the percent change and the difference; percentages (attendance, productivity,
+  target vs actual) show the change in points.
+- **Chapters.** Tables and charts are grouped into People & attendance, Output & productivity,
+  Delivery & quality, Asana pipeline & defects, and Tasks. The page has a contents bar; empty
+  tables collapse into one "Nothing to report" line; every table can be sorted, searched and
+  downloaded as CSV on its own.
+- **Charts** (page only; the exports carry the tables behind them): target-days per day or week,
+  productivity against the 100% line, productivity by team (or sub-team), output by process this
+  period vs the previous one, WTGs in the Asana pipeline per day, missed defects by severity.
+- **Asana chapter** (`report-asana.ts`, pure and unit-tested):
+  - pipeline at the start vs the end of the period, per tracker and stage, plus Critical Damages.
+    Start = the last Asana count on or before the day before the period; End = the last count on
+    or before its last day. Counts carry forward to days without a count;
+  - "WTGs in the pipeline" = External + Internal + ZDT totals at the end of the period;
+  - missed defects logged in the period, from the Missed Defects and Accurance Missed Defects
+    boards: by analyst, severity and defect type, plus the full log. With a person selected,
+    only that analyst's defects.
+- **Findings** are tagged critical, warning, info or good and listed most urgent first. The PDF and
+  Excel files carry the tag; Excel colours it and adds filters to every sheet.
+- Previous / Next buttons step through days, weeks or months (Next stops at today).
+

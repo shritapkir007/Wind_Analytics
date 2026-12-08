@@ -86,6 +86,25 @@ test("exports", async ({ request }) => {
   }
   const j = await (await request.get(`/api/export?kind=monthly&date=2026-10-10&format=json`)).json();
   expect(j.tables.length).toBeGreaterThan(4);
+  expect(j.prev).toEqual({ from: "2026-08-31", to: "2026-09-30" });
+  for (const i of j.insights) expect(["critical", "warning", "info", "good"]).toContain(i.tone);
+});
+
+test("reports: chapters, findings, comparison and period stepping", async ({ page }) => {
+  await page.goto("/reports?kind=weekly&date=2026-11-18");
+  await expect(page.getByRole("heading", { name: /Weekly operations report · 16 Nov – 22 Nov 2026/ })).toBeVisible();
+  await expect(page.locator("section[aria-labelledby=report-title]").getByText(/compared with 9 Nov – 15 Nov 2026/)).toBeVisible();
+  const contents = page.getByRole("navigation", { name: "Report contents" });
+  for (const s of ["Summary", "Key findings", "Output & productivity", "Tasks"]) await expect(contents.getByRole("link", { name: s })).toBeVisible();
+  // no Asana in this setup: the Asana chapter is left out and a finding says why
+  await expect(contents.getByRole("link", { name: "Asana pipeline & defects" })).toHaveCount(0);
+  await expect(page.getByText(/Asana has not been read yet/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Key findings/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Target-days earned", exact: true }).first()).toBeVisible();
+  await page.getByRole("link", { name: "Previous week" }).click();
+  await expect(page.getByRole("heading", { name: /9 Nov – 15 Nov 2026/ })).toBeVisible();
+  await page.getByRole("link", { name: "Next week" }).click();
+  await expect(page.getByRole("heading", { name: /16 Nov – 22 Nov 2026/ })).toBeVisible();
 });
 
 test("sync endpoint rejects anonymous scheduler calls without the secret", async ({ request }) => {
