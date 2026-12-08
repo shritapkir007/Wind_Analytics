@@ -119,6 +119,14 @@ test("home opens the one-page dashboard with the inventory pipeline", async ({ p
   await expect(page.getByRole("heading", { name: "Inventory pipeline" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Live from Asana" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Quality & audit" })).toBeVisible();
+  // advanced dashboard: what to act on now, comparison chips on the hero, trend charts
+  await expect(page.getByRole("heading", { name: "Needs attention" })).toBeVisible();
+  const attention = page.locator("section[aria-labelledby=attention-title]");
+  await expect(attention.getByRole("link").first().or(attention.getByText("All clear"))).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Trends" })).toBeVisible();
+  await expect(page.getByRole("img", { name: /Target-days per day, by work category/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /Productivity per day/ })).toBeVisible();
+  await expect(page.locator(".hero-stat [title*=' vs ']").first()).toBeVisible();
 });
 
 test("Data Sources shows Asana as the source; the Inventory sheet is gone", async ({ page }) => {

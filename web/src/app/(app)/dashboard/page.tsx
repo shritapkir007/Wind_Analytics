@@ -5,7 +5,10 @@ import { currentUser } from "@/auth";
 import { getDb, schema } from "@/lib/db";
 import { loadPage } from "@/lib/page";
 import { addDays, fmtDate, fmtRange, PRESET_LABELS } from "@/lib/domain/dates";
-import { dayStatus, deliverySummary, headcount, latestOutputDay, outputSummary, submissionsInScope, teamPerformance, teamTotals, upcomingLeave } from "@/lib/domain/metrics";
+import { attentionItems, delta, outputTrend, pipelineTrend } from "@/lib/domain/dashboard";
+import { exploreRows } from "@/lib/domain/asana-explorer";
+import { ColumnChart, LineTrend } from "@/components/charts";
+import { comparisonPeriod, dayStatus, deliverySummary, headcount, latestOutputDay, outputSeries, outputSummary, previousWorkingDay, submissionsInScope, teamPerformance, teamTotals, upcomingLeave, type Grain } from "@/lib/domain/metrics";
 import { asanaPanelsView, pipelineView, prioritySites } from "@/lib/domain/pipeline";
 import { defectsView } from "@/lib/domain/defects";
 import { DefectsCard } from "@/components/defects-card";
@@ -19,7 +22,7 @@ import { QuickLinks } from "@/components/quick-links";
 import { Badge, Card, CardBody, CardHeader, Empty } from "@/components/ui";
 import { SegmentedBar } from "@/components/segmented";
 import { AutoRefresh } from "@/components/auto-refresh";
-import { HeroStat, SectionTitle, TrackerCard, Turbines } from "@/components/dashboard";
+import { AttentionStrip, HeroStat, SectionTitle, TrackerCard, Turbines } from "@/components/dashboard";
 
 export const dynamic = "force-dynamic";
 
@@ -36,12 +39,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const day = v.from === v.to ? v.to : today;
   const personName = v.employee ? ds.emp.get(v.employee)?.name : undefined;
   const db = await getDb();
-  const [pipeline, panels, defects, sites, openAlerts] = await Promise.all([
+  const [pipeline, panels, defects, sites, openAlerts, asanaTasks] = await Promise.all([
     pipelineView(today, 60),
     asanaPanelsView(today),
     defectsView(period, personName),
     prioritySites(),
     db.select().from(schema.alerts).where(isNull(schema.alerts.resolvedAt)),
+    db.select().from(schema.asanaTasks),
   ]);
   const SEV: Record<string, number> = { critical: 0, warning: 1, info: 2 };
   openAlerts.sort((a, b) => (SEV[a.severity] ?? 3) - (SEV[b.severity] ?? 3) || b.date.localeCompare(a.date));
@@ -85,6 +89,43 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const streams = deliverySummary(ds, period);
 
   const openSites = sites.filter((s) => !isDone(s.status));
+
+  // ---- comparisons on the hero stats: the previous working day, or the previous period
+  const prevDay = previousWorkingDay(ds, day);
+  const hcPrev = headcount(ds, prevDay, scope);
+  const vsDay = fmtDate(prevDay);
+  const cmp = comparisonPeriod(ds, period);
+  const totalsPrev = teamTotals(ds, { ...filter, ...cmp });
+  const prevOutDay = previousWorkingDay(ds, outDay);
+  const dayOutPrev = outputSummary(ds, { from: prevOutDay, to: prevOutDay, ...scope });
+
+  // ---- needs attention (the Asana numbers are the explorer's own filters, so the links show the same count)
+  const lateInWork = exploreRows(asanaTasks, { board: ["pipeline"], overdue: true, inWork: true }, today).total;
+  const waitingRows = exploreRows(asanaTasks, { board: ["pipeline"], inWork: true, raised: "only" }, today).rows;
+  const waiting = [...waitingRows.reduce((m, r) => m.set(r.status ?? "(not set)", (m.get(r.status ?? "(not set)") ?? 0) + 1), new Map<string, number>())].map(([key, n]) => ({ key, n }));
+  const crit = panels.find((p) => p.tracker.id === "critical");
+  const lastWorkDay = previousWorkingDay(ds, today);
+  const attention = attentionItems({
+    lateInWork,
+    waiting,
+    critical: crit?.asOf ? crit.total : null,
+    sitesLate: openSites.filter((s) => s.etd && s.etd < today).length,
+    sitesSoon: openSites.filter((s) => s.etd && s.etd >= today && s.etd <= addDays(today, 2)).length,
+    criticalAlerts: openAlerts.filter((a) => a.severity === "critical").length,
+    approvals: mode === "app" && user.role !== "viewer" ? pending : null,
+    notLogged: { n: headcount(ds, lastWorkDay, scope).noOutputLogged, date: lastWorkDay },
+  });
+
+  // ---- trends: the selected period (a single day shows the 14 days up to it)
+  // up to the latest day whose output is in (today joins once most people have logged)
+  const lastOut = latestOutputDay(ds);
+  const trendTo = v.to < lastOut ? v.to : lastOut;
+  const trendFrom = v.from === v.to || v.from > trendTo ? addDays(trendTo, -13) : v.from;
+  const spanDays = Math.round((Date.parse(trendTo) - Date.parse(trendFrom)) / 86_400_000) + 1;
+  const grain: Grain = spanDays > 120 ? "month" : spanDays > 45 ? "week" : "day";
+  const outTrend = outputTrend(outputSeries(ds, { ...filter, from: trendFrom, to: trendTo }, grain), FAMILY_COLOR, (b) => (grain === "month" ? new Date(`${b}T00:00:00Z`).toLocaleDateString("en-IN", { timeZone: "UTC", month: "short", year: "2-digit" }) : grain === "week" ? `w/c ${fmtDate(b)}` : fmtDate(b)));
+  const pipeTrend = pipelineTrend(pipeline, today, 30);
+  const trendLabel = grain === "day" ? "per day" : grain === "week" ? "per week" : "per month";
   const lastCount = pipeline.filter((p) => p.updatedAt || p.asOf).sort((a, b) => (b.asOf ?? "").localeCompare(a.asOf ?? ""))[0];
   const now = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-IN", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
@@ -107,11 +148,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <AutoRefresh seconds={60} />
         </div>
         <div className="relative mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-          <HeroStat label={day === today ? "Present today" : `Present ${fmtDate(day)}`} value={fmtNum(hc.present, 1)} sub={`of ${hc.active} · ${hc.wfh} WFH`} href={`/attendance${qs(sp)}`} />
-          <HeroStat label="On leave" value={fmtNum(hc.onLeave)} sub={hc.unplannedLeave ? `${hc.unplannedLeave} unplanned` : "planned"} href={`/attendance${qs(sp)}`} />
-          <HeroStat label="Absent (LoP)" value={fmtNum(hc.absent)} sub={hc.noOutputLogged ? `${hc.noOutputLogged} not logged yet` : "everyone logged"} />
-          <HeroStat label="Productivity" value={fmtPct(totals.productivityPct)} sub={`${periodLabel} · ${fmtNum(totals.targetDays, 0)} target-days`} href={`/employees${qs(sp)}`} />
-          <HeroStat label={`Output ${fmtDate(outDay)}`} value={fmtNum(dayOut.targetDays, 1)} sub={`target-days · ${dayOut.people} people`} href={`/output${qs(sp, { preset: "custom", from: outDay, to: outDay })}`} />
+          <HeroStat label={day === today ? "Present today" : `Present ${fmtDate(day)}`} value={fmtNum(hc.present, 1)} sub={`of ${hc.active} · ${hc.wfh} WFH`} href={`/attendance${qs(sp)}`} delta={delta(hc.present, hcPrev.present, { upIsGood: true, vs: vsDay })} />
+          <HeroStat label="On leave" value={fmtNum(hc.onLeave)} sub={hc.unplannedLeave ? `${hc.unplannedLeave} unplanned` : "planned"} href={`/attendance${qs(sp)}`} delta={delta(hc.onLeave, hcPrev.onLeave, { upIsGood: false, vs: vsDay })} />
+          <HeroStat label="Absent (LoP)" value={fmtNum(hc.absent)} sub={hc.noOutputLogged ? `${hc.noOutputLogged} not logged yet` : "everyone logged"} delta={delta(hc.absent, hcPrev.absent, { upIsGood: false, vs: vsDay, digits: 0 })} />
+          <HeroStat label="Productivity" value={fmtPct(totals.productivityPct)} sub={`${periodLabel} · ${fmtNum(totals.targetDays, 0)} target-days`} href={`/employees${qs(sp)}`} delta={delta(totals.productivityPct, totalsPrev.productivityPct, { upIsGood: true, vs: fmtRange(cmp.from, cmp.to), pts: true, digits: 0 })} />
+          <HeroStat label={`Output ${fmtDate(outDay)}`} value={fmtNum(dayOut.targetDays, 1)} sub={`target-days · ${dayOut.people} people`} href={`/output${qs(sp, { preset: "custom", from: outDay, to: outDay })}`} delta={delta(dayOut.targetDays, dayOutPrev.targetDays, { upIsGood: true, vs: fmtDate(prevOutDay) })} />
           {mode === "app" && user.role !== "viewer" ? (
             <HeroStat label="Approvals" value={pending} sub="waiting for you" href="/approvals" />
           ) : (
@@ -125,6 +166,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <FilterBar {...barProps} />
         <QuickLinks query={qs(sp)} mode={mode} role={user.role} />
       </div>
+
+      {/* ---------------- what to act on now ---------------- */}
+      <AttentionStrip items={attention} />
 
       {/* ---------------- pipeline ---------------- */}
       <SectionTitle
@@ -156,6 +200,29 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <DefectsCard range={period} analyst={personName} missed={defects.missed} accurance={defects.accurance} />
         </div>
       )}
+
+      {/* ---------------- trends ---------------- */}
+      <SectionTitle aside={<span className="text-muted">{fmtRange(trendFrom, trendTo)}</span>}>Trends</SectionTitle>
+      <div className="grid gap-4 xl:grid-cols-3">
+        <Card>
+          <CardHeader title="WTGs in the pipeline" subtitle="Last 30 days · Asana counts, carried forward" actions={<Link href="/asana" className="text-[12.5px] font-medium text-accent hover:underline">Explorer</Link>} />
+          <CardBody>
+            {pipeTrend.categories.length > 1 ? <LineTrend categories={pipeTrend.categories} series={pipeTrend.series} label="WTGs in the pipeline per day, by tracker" height={240} /> : <Empty title="Not enough Asana counts yet">The trend starts after two days of counts.</Empty>}
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader title="Output" subtitle={`Target-days ${trendLabel}, by work category`} actions={<Link href={`/output${qs(sp)}`} className="text-[12.5px] font-medium text-accent hover:underline">Output</Link>} />
+          <CardBody>
+            {outTrend.output.length ? <ColumnChart categories={outTrend.categories} series={outTrend.output} label={`Target-days ${trendLabel}, by work category`} height={240} /> : <Empty title="No output logged in this period" />}
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader title="Productivity" subtitle={`Target-days ÷ present days, ${trendLabel}`} actions={<Link href={`/employees${qs(sp)}`} className="text-[12.5px] font-medium text-accent hover:underline">People</Link>} />
+          <CardBody>
+            {outTrend.productivity[0].data.some((x) => x != null) ? <LineTrend categories={outTrend.categories} series={outTrend.productivity} label={`Productivity ${trendLabel}`} height={240} refLine={{ value: 100, name: "Target" }} yMax={Math.max(110, Math.ceil((Math.max(...outTrend.productivity[0].data.map((x) => x ?? 0)) + 10) / 10) * 10)} area /> : <Empty title="No attendance in this period" />}
+          </CardBody>
+        </Card>
+      </div>
 
       {/* ---------------- priority + today's work ---------------- */}
       <div className="mt-7 grid gap-4 xl:grid-cols-5">
