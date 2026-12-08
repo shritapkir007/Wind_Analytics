@@ -703,3 +703,33 @@ The "All Asana sites" tab has two link columns:
   page groups names), and the link also sets the row's scope and every status, so the explorer
   shows exactly the row's "Open tasks".
 
+
+### Advanced Dashboard (8 Dec 2026)
+
+`lib/domain/dashboard.ts` (pure, unit-tested) feeds three additions to the Dashboard:
+- **Needs attention** strip under the filter bar: things to act on now, critical first. Each opens
+  the list behind it, with the same count:
+  - WTGs past their delivery date in Prescreen / Analysis / FQC → `/asana?overdue=1&inwork=1`;
+  - open critical damages → `/asana?tracker=critical`;
+  - priority sites past ETD, and due within 2 days → `/priority`;
+  - critical alerts → `/alerts`;
+  - WTGs not in active work in Prescreen / Analysis / FQC (on hold, quality issue, …, the three
+    biggest statuses named) → `/asana?raised=only&inwork=1`;
+  - approvals waiting (in-app entry);
+  - people present on the last working day who logged no output → `/attendance#today`.
+
+  The Asana counts use the explorer's own filter (`exploreRows`), so the link shows the same
+  number. With nothing to show it says "All clear".
+- **Comparison chips** on the hero stats. Present, on leave, absent and the output day compare
+  with the previous working day; productivity compares with the previous period
+  (`comparisonPeriod`), in percentage points. Green = better, red = worse; hovering gives the
+  exact change. No chip when both values are 0.
+- **Trends**:
+  - WTGs in the pipeline over the last 30 days, by tracker (Asana counts carried forward);
+  - output in target-days, stacked by work category;
+  - productivity, with the 100% target line.
+
+  The output and productivity charts follow the filter bar's period (a single day shows the 14
+  days up to it), per day, per week above 45 days and per month above 120. They stop at the
+  latest day whose output is in, so a half-logged today doesn't show as a drop. Days with no
+  presence and no output (weekends, holidays) are left out.

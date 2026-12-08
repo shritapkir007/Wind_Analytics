@@ -2,7 +2,8 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, BellRing, CheckCircle2, ChevronRight, Minus } from "lucide-react";
+import type { AttentionItem, Delta } from "@/lib/domain/dashboard";
 import type { TrackerView } from "@/lib/domain/pipeline";
 import { fmtDate } from "@/lib/domain/dates";
 
@@ -46,11 +47,19 @@ export function Turbines({ className = "" }: { className?: string }) {
   );
 }
 
-export function HeroStat({ label, value, sub, href }: { label: string; value: ReactNode; sub?: ReactNode; href?: string }) {
+export function HeroStat({ label, value, sub, href, delta }: { label: string; value: ReactNode; sub?: ReactNode; href?: string; delta?: Delta | null }) {
   const body = (
     <>
       <span className="block truncate text-[11.5px] font-medium tracking-wide text-white/75 uppercase">{label}</span>
-      <span className="tnum mt-1.5 block text-[28px] leading-none font-bold tracking-[-0.02em] text-white">{value}</span>
+      <span className="mt-1.5 flex items-baseline gap-2">
+        <span className="tnum text-[28px] leading-none font-bold tracking-[-0.02em] text-white">{value}</span>
+        {delta && (
+          <span title={delta.title} className={`tnum shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${delta.good == null ? "bg-white/10 text-white/80" : delta.good ? "bg-[#34d399]/20 text-[#a7f3d0]" : "bg-[#fb7185]/20 text-[#fecdd3]"}`}>
+            {delta.text}
+            <span className="sr-only"> ({delta.title})</span>
+          </span>
+        )}
+      </span>
       {sub && <span className="mt-1.5 block truncate text-[12px] text-white/80">{sub}</span>}
     </>
   );
@@ -61,6 +70,49 @@ export function HeroStat({ label, value, sub, href }: { label: string; value: Re
     </a>
   ) : (
     <div className={cls}>{body}</div>
+  );
+}
+
+// ------------------------------------------------------------------ needs attention
+
+const TONE_CLS: Record<AttentionItem["tone"], { box: string; dot: string; num: string }> = {
+  critical: { box: "border-critical/35 bg-critical/[0.07] hover:bg-critical/[0.12]", dot: "bg-critical", num: "text-critical" },
+  warning: { box: "border-warning/40 bg-warning/[0.08] hover:bg-warning/[0.14]", dot: "bg-warning", num: "text-warning" },
+  info: { box: "border-line-strong bg-surface hover:bg-surface-2", dot: "bg-accent", num: "text-accent" },
+};
+
+/** What to act on now, most urgent first; every item opens the list behind it. */
+export function AttentionStrip({ items }: { items: AttentionItem[] }) {
+  return (
+    <section aria-labelledby="attention-title" className="mt-5">
+      <h2 id="attention-title" className="mb-2 flex items-center gap-2 text-[12px] font-semibold tracking-wide text-muted uppercase">
+        <BellRing size={14} className="text-accent" aria-hidden /> Needs attention
+      </h2>
+      {items.length === 0 ? (
+        <p className="flex items-center gap-2 rounded-2xl border border-good/30 bg-good/[0.07] px-4 py-3 text-[13.5px] text-ink">
+          <CheckCircle2 size={16} className="text-good" aria-hidden /> All clear: nothing late, critical or waiting right now.
+        </p>
+      ) : (
+        <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+          {items.map((it) => (
+            <li key={it.id}>
+              <a href={it.href} className={`lift flex h-full items-center gap-3 rounded-2xl border px-3.5 py-3 transition-colors ${TONE_CLS[it.tone].box}`}>
+                <span className={`tnum min-w-[2.2ch] text-[26px] leading-none font-bold ${TONE_CLS[it.tone].num}`}>{it.count.toLocaleString("en-IN")}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
+                    <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${TONE_CLS[it.tone].dot}`} aria-hidden />
+                    <span className="truncate">{it.label}</span>
+                    <span className="sr-only"> ({it.tone})</span>
+                  </span>
+                  {it.detail && <span className="mt-0.5 block truncate text-[11.5px] text-ink-2" title={it.detail}>{it.detail}</span>}
+                </span>
+                <ChevronRight size={16} className="shrink-0 text-muted" aria-hidden />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
