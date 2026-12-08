@@ -127,7 +127,7 @@ export async function AsanaSitesTab({ sp }: { sp: SP }) {
                     ) : (
                       <span className="flex flex-nowrap items-center gap-x-2.5">
                         {s.insights.map((u, i) => (
-                          <a key={u} href={u} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-accent hover:underline" aria-label={`Open ${s.site} in Insights${s.insights.length > 1 ? `, inspection ${i + 1} of ${s.insights.length}` : ""}`} title={s.insights.length > 1 ? `Inspection ${i + 1} of ${s.insights.length} (most WTGs first)` : "Site inspection in Insights"}>
+                          <a key={u} href={u} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-accent hover:underline" aria-label={`Open ${s.site} in Insights${s.insights.length > 1 ? `, inspection ${i + 1} of ${s.insights.length}` : ""}`} title={s.insights.length > 1 ? `Inspection ${i + 1} of ${s.insights.length} (most recent first)` : "Site inspection in Insights"}>
                             {i === 0 ? "Open" : i + 1}
                             <ExternalLink size={12} aria-hidden />
                           </a>
