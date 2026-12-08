@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { siteDirectory } from "@/lib/domain/pipeline";
-import { DIR_FILTER_KEYS, dirOptions, directoryTsv, filterDirectory, type DirFilterKey, type DirFilters, type DirScope } from "@/lib/site-directory";
+import { DIR_FILTER_KEYS, dirOptions, directoryTsv, filterDirectory, siteExplorerHref, type DirFilterKey, type DirFilters, type DirScope } from "@/lib/site-directory";
+import { ExternalLink, ListFilter } from "lucide-react";
 import type { SP } from "@/lib/view";
 import { Card, CardBody, CardHeader, Empty, Table, td, th } from "@/components/ui";
 import { AutoSubmitForm } from "@/components/auto-submit";
@@ -103,8 +104,8 @@ export async function AsanaSitesTab({ sp }: { sp: SP }) {
           <Table className="max-h-[70vh] overflow-y-auto">
             <thead>
               <tr>
-                {["Site", "Customer", "Inspection type", "Analysis team", "Prescreen", "Analysis", "FQC", "QI", "Open tasks"].map((h, i) => (
-                  <th key={h} className={`${th} ${i >= 4 ? "text-right" : ""}`}>{h}</th>
+                {["Site", "Customer", "Inspection type", "Analysis team", "Prescreen", "Analysis", "FQC", "QI", "Open tasks", "Insights", "Asana"].map((h, i) => (
+                  <th key={h} className={`${th} ${i >= 4 && i <= 8 ? "text-right" : ""}`}>{h}</th>
                 ))}
               </tr>
             </thead>
@@ -120,9 +121,28 @@ export async function AsanaSitesTab({ sp }: { sp: SP }) {
                   <td className={`${td} tnum text-right`}>{s.fqc}</td>
                   <td className={`${td} tnum text-right`}>{s.qi}</td>
                   <td className={`${td} tnum text-right font-medium`}>{s.tasks}</td>
+                  <td className={`${td} whitespace-nowrap`}>
+                    {s.insights.length === 0 ? (
+                      <span className="text-muted" title="No Core Insights Link on this site's tasks">—</span>
+                    ) : (
+                      <span className="flex flex-nowrap items-center gap-x-2.5">
+                        {s.insights.map((u, i) => (
+                          <a key={u} href={u} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-accent hover:underline" aria-label={`Open ${s.site} in Insights${s.insights.length > 1 ? `, inspection ${i + 1} of ${s.insights.length}` : ""}`} title={s.insights.length > 1 ? `Inspection ${i + 1} of ${s.insights.length} (most WTGs first)` : "Site inspection in Insights"}>
+                            {i === 0 ? "Open" : i + 1}
+                            <ExternalLink size={12} aria-hidden />
+                          </a>
+                        ))}
+                      </span>
+                    )}
+                  </td>
+                  <td className={`${td} whitespace-nowrap`}>
+                    <Link href={siteExplorerHref(s.site, f.scope)} className="inline-flex items-center gap-1 font-medium text-accent hover:underline" aria-label={`${s.site}: open its ${s.tasks} Asana tasks`} title="The site's Asana tasks in the explorer, each with its own Asana and Insights link">
+                      <ListFilter size={12} aria-hidden /> {s.tasks} {s.tasks === 1 ? "task" : "tasks"}
+                    </Link>
+                  </td>
                 </tr>
               ))}
-              {shown.length === 0 && <tr><td className={td} colSpan={9}>No sites match these filters.</td></tr>}
+              {shown.length === 0 && <tr><td className={td} colSpan={11}>No sites match these filters.</td></tr>}
             </tbody>
           </Table>
         )}

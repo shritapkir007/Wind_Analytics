@@ -125,7 +125,7 @@ async function siteTasks() {
 export async function siteDirectory(scope: DirScope): Promise<{ rows: DirSite[]; syncedAt: string | null }> {
   const db = await getDb();
   const tasks = await db
-    .select({ board: schema.asanaTasks.board, section: schema.asanaTasks.section, site: schema.asanaTasks.site, client: schema.asanaTasks.client, inspectionType: schema.asanaTasks.inspectionType, analysisTeam: schema.asanaTasks.analysisTeam, syncedAt: schema.asanaTasks.syncedAt })
+    .select({ board: schema.asanaTasks.board, section: schema.asanaTasks.section, site: schema.asanaTasks.site, client: schema.asanaTasks.client, inspectionType: schema.asanaTasks.inspectionType, analysisTeam: schema.asanaTasks.analysisTeam, insightsUrl: schema.asanaTasks.insightsUrl, syncedAt: schema.asanaTasks.syncedAt })
     .from(schema.asanaTasks);
   const syncedAt = tasks.reduce<string | null>((m, r) => (!m || r.syncedAt > m ? r.syncedAt : m), null);
   return { rows: buildSiteDirectory(tasks, scope), syncedAt };
