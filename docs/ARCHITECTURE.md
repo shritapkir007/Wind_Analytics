@@ -693,6 +693,10 @@ The "All Asana sites" tab has two link columns:
   that one WTG. A site with several inspections gets one link each, newest first (by the newest
   task's Asana created date). The per-mission share link ("Insights link") is not a site
   inspection, so a site with only those shows "—". "Copy table" adds an "Insights link" column.
+  Older tasks have no Core Insights Link; their "Link_W" is used instead when it is a new Insights
+  address (`insights.zeitview.com/inspections/…`), not an old `ge.insights.dronebase.com` one. A
+  site still shows "—" when none of its tasks has either, e.g. new WTGs in Internals Holding /
+  pre-processing, whose Core Insights Link Asana fills in later.
 - **Asana**: Asana has no site-level item (each WTG is a task), so the link opens the Asana
   explorer on that site (`/asana?site=…`), where every task opens in Asana and in Insights. The
   explorer's `site` filter matches the site ignoring case, spaces and punctuation (as the Sites

@@ -160,6 +160,11 @@ describe("Asana explorer", async () => {
     const share = "https://insights.zeitview.com/share/abc";
     expect(toExplorerTask("pipeline", task("FQC", { [CF.coreInsightsLink]: core, [CF.insightsLink]: share }))!.insightsUrl).toBe(core);
     expect(toExplorerTask("pipeline", task("FQC", { [CF.insightsLink]: ` ${share} ` }))!.insightsUrl).toBe(share);
+    // no Core link (older tasks, e.g. Century Oak): Link_W in the new Insights format, never an old dronebase one
+    const linkW = "https://insights.zeitview.com/inspections/DBML4369276006/DBSI7233732971/DBI983657152533-224837983?assetInspectionId=beac1836&assetClass=Wind&oid=DBORG4561578294&inspectionTab=anomalies";
+    expect(toExplorerTask("pipeline", task("FQC", { [CF.linkW]: linkW, [CF.insightsLink]: share }))!.insightsUrl).toBe(linkW);
+    expect(toExplorerTask("pipeline", task("FQC", { [CF.coreInsightsLink]: core, [CF.linkW]: linkW }))!.insightsUrl).toBe(core);
+    expect(toExplorerTask("pipeline", task("FQC", { [CF.linkW]: "https://ge.insights.dronebase.com/DBML4369276006/DBSA6795982719/abb9/b7ac/DBI458817795255-225119642", [CF.insightsLink]: share }))!.insightsUrl).toBe(share);
     expect(toExplorerTask("pipeline", task("FQC", { [CF.insightsLink]: "javascript:alert(1)" }))!.insightsUrl).toBeNull();
     expect(toExplorerTask("pipeline", task("FQC", { [CF.insightsLink]: "see mission 12" }))!.insightsUrl).toBeNull();
     expect(toExplorerTask("pipeline", task("FQC", {}))!.insightsUrl).toBeNull();

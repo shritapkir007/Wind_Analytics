@@ -28,10 +28,15 @@ export const CF = {
   dueDate: "1205877280553813", // Customer Expected Delivery Date
   coreInsightsLink: "1220395947317539", // the WTG's inspection in Zeitview Insights (newer tasks)
   insightsLink: "1204080084928951", // the mission's share link (every task)
+  linkW: "1203753039169955", // "Link_W": the WTG's anomalies page (new Insights or old dronebase address)
 } as const;
 
 /** Only plain https links from Asana are used as links. */
 const httpsUrl = (v: string | null | undefined) => (v && /^https:\/\/[^\s]+$/i.test(v.trim()) ? v.trim() : null);
+const insightsInspectionUrl = (v: string | null | undefined) => {
+  const u = httpsUrl(v);
+  return u && /^https:\/\/insights\.zeitview\.com\/inspections\/[A-Za-z0-9]+\/[A-Za-z0-9]+(?:[/?]|$)/i.test(u) ? u : null;
+};
 
 export interface BoardSpec {
   id: string;
@@ -290,7 +295,9 @@ export function toExplorerTask(board: string, t: OpenTask): ExplorerTask | null 
     holdReason: f(CF.holdReason),
     qiStatus: f(CF.qiStatus),
     dueOn: date(f(CF.dueDate)),
-    insightsUrl: httpsUrl(t.fields[CF.coreInsightsLink]) ?? httpsUrl(t.fields[CF.insightsLink]),
+    // Core Insights Link, else Link_W when it is a new-Insights inspection address (older tasks
+    // have no Core link; old ge.insights.dronebase.com addresses are skipped), else the share link
+    insightsUrl: httpsUrl(t.fields[CF.coreInsightsLink]) ?? insightsInspectionUrl(t.fields[CF.linkW]) ?? httpsUrl(t.fields[CF.insightsLink]),
     createdOn: t.createdAt ? istDate(t.createdAt) : null,
   };
 }

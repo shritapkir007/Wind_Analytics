@@ -56,6 +56,7 @@ describe("All Asana sites", () => {
     const page = (insp = "DBSI0105167191") => `https://insights.zeitview.com/inspections/DBML1457236262/${insp}/assets?view=list&tab=assets&assetClass=Wind&oid=DBORG0802691941`;
     expect(siteInsightsUrl(wtg("8552df35"))).toBe(page());
     expect(siteInsightsUrl("https://insights.zeitview.com/inspections/DBML1/DBSI2/DBI5-22?oid=O1&assetClass=Wind&inspectionTab=anomalies")).toBe("https://insights.zeitview.com/inspections/DBML1/DBSI2/assets?view=list&tab=assets&assetClass=Wind&oid=O1");
+    expect(siteInsightsUrl("https://insights.zeitview.com/inspections/DBML4369276006/DBSI7233732971/DBI983657152533-224837983?assetInspectionId=beac1836&assetClass=Wind&oid=DBORG4561578294&inspectionTab=anomalies")).toBe("https://insights.zeitview.com/inspections/DBML4369276006/DBSI7233732971/assets?view=list&tab=assets&assetClass=Wind&oid=DBORG4561578294");
     // per-mission share links are not a site inspection; non-https and junk are refused
     expect(siteInsightsUrl("https://insights.zeitview.com/api/share/mission/DBM8714552473/url?redirect=true")).toBeNull();
     expect(siteInsightsUrl("http://insights.zeitview.com/inspections/A/B")).toBeNull();

@@ -388,7 +388,7 @@ export const asanaTasks = pgTable(
     qiStatus: text("qi_status"),
     dueOn: d("due_on"), // Customer Expected Delivery Date
     createdOn: d("created_on"),
-    insightsUrl: text("insights_url"), // Core Insights Link, else Insights link (https only)
+    insightsUrl: text("insights_url"), // Core Insights Link, else Link_W (new Insights form), else Insights link (https only)
     syncedAt: ts("synced_at").notNull(),
   },
   (t) => [primaryKey({ columns: [t.board, t.gid] }), index("asana_tasks_tracker_idx").on(t.tracker, t.stage)],
