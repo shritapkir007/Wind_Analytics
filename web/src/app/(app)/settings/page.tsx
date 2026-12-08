@@ -9,6 +9,10 @@ import { ALLOWED_DOMAIN } from "@/lib/config";
 import { getDataMode } from "@/lib/entry/store";
 import { BackToSheetsSwitch, GoLiveSwitch, HolidayManager, ProcessTargetsForm } from "@/components/entry/forms";
 import { PROCESSES } from "@/lib/processes";
+import { ownershipChecks } from "@/lib/ownership";
+import { asanaTokenOwner } from "@/lib/asana/read";
+import { serviceAccountEmail } from "@/lib/sheets/source";
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 // Server actions on this page can run a full sheet sync (Sync now, Switch back to Google Sheets).
@@ -36,7 +40,17 @@ export default async function Settings() {
   const users = await db.select().from(schema.users).orderBy(desc(schema.users.lastLogin));
   const fieldset = admin ? "" : "pointer-events-none opacity-70";
   const mode = await getDataMode();
-  const [holidays, pt] = await Promise.all([db.select().from(schema.holidays).orderBy(schema.holidays.date), getProcessTargets()]);
+  const [holidays, pt, asanaOwner] = await Promise.all([db.select().from(schema.holidays).orderBy(schema.holidays.date), getProcessTargets(), can(user, "manager") ? asanaTokenOwner() : Promise.resolve(null)]);
+  // what the app depends on, and where one person is the only way in (managers and admins)
+  const ownership = can(user, "manager")
+    ? ownershipChecks({
+        admins: users.filter((u) => u.role === "admin").map((u) => u.email),
+        envAdmins: (process.env.ADMIN_EMAILS ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean),
+        asanaOwner,
+        asanaShared: process.env.ASANA_TOKEN_SHARED === "1",
+        serviceAccount: serviceAccountEmail(),
+      })
+    : [];
 
   return (
     <div className="fade-in">
@@ -180,6 +194,23 @@ export default async function Settings() {
             </p>
           </CardBody>
         </Card>
+        {ownership.length > 0 && (
+          <Card id="ownership" className="self-start">
+            <CardHeader title="Ownership & handover" subtitle="What the app depends on, so it keeps running without any one person · see docs/HANDOVER.md" />
+            <ul className="divide-y divide-line">
+              {ownership.map((c) => (
+                <li key={c.id} className="flex gap-3 px-5 py-3">
+                  {c.status === "good" ? <CheckCircle2 size={17} className="mt-0.5 shrink-0 text-good" aria-label="OK" /> : <AlertTriangle size={17} className="mt-0.5 shrink-0 text-warning" aria-label="Needs action" />}
+                  <span className="min-w-0 text-[13px]">
+                    <span className="block font-semibold text-ink">{c.title}</span>
+                    <span className="block break-words text-ink-2">{c.now}</span>
+                    {c.fix && <span className="mt-1 block break-words text-ink">{c.fix}</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
         <Card>
           <CardHeader title="Users & roles" subtitle={`Sign-in is limited to verified @${ALLOWED_DOMAIN} Google accounts`} />
           <CardBody>
