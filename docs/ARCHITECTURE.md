@@ -685,14 +685,14 @@ The Reports page and its exports are built by one function, `buildFullReport`
 ### Sites: Insights and Asana links (8 Dec 2026)
 
 The "All Asana sites" tab has two link columns:
-- **Insights**: the site's most recent inspection page in Insights (Inspections › <site>, the WTG
-  list). WTGs of one site inspection share `/inspections/<mission>/<site inspection>` in their
-  Core Insights Links (`siteInspectionKey`). The link is the Core Insights Link of that
-  inspection's newest task (by Asana created date), used exactly as stored: Insights does not
-  open the page when `assetInspectionId` is removed (the first version did that, fixed 8 Dec).
-  A site with several inspections gets one link each, newest first. The per-mission share link
-  ("Insights link") is not a site inspection, so a site with only those shows "—". "Copy table"
-  adds an "Insights link" column.
+- **Insights**: the site inspection's Assets list in Insights (Inspections › <site>, every WTG).
+  WTGs of one site inspection share `/inspections/<mission>/<site inspection>` in their Core
+  Insights Links; the link is `…/<mission>/<site inspection>/assets?view=list&tab=assets&assetClass=Wind&oid=<org>`
+  (`siteInsightsUrl`, address confirmed by the user). Both earlier forms were wrong: without
+  `/assets` Insights shows another page, and the WTG's own link (with `assetInspectionId`) opens
+  that one WTG. A site with several inspections gets one link each, newest first (by the newest
+  task's Asana created date). The per-mission share link ("Insights link") is not a site
+  inspection, so a site with only those shows "—". "Copy table" adds an "Insights link" column.
 - **Asana**: Asana has no site-level item (each WTG is a task), so the link opens the Asana
   explorer on that site (`/asana?site=…`), where every task opens in Asana and in Insights. The
   explorer's `site` filter matches the site ignoring case, spaces and punctuation (as the Sites
