@@ -384,6 +384,8 @@ Motion (card lift, staggered fade-in, turning rotors) is off under `prefers-redu
 
 ## 10. What is needed from you
 
+Access for co-leads and managers, and handing the app over: [`HANDOVER.md`](HANDOVER.md).
+
 Step-by-step setup is in [`web/README.md`](../web/README.md): a Google Cloud project (service
 account + OAuth client), a Supabase project and a Vercel project.
 
@@ -740,3 +742,14 @@ The task table has separate **Site** (Asana "Site Name"), **WTG ID** and **Seria
 Asana keeps the WTG as one field, "WTG ID#" = `<WTG ID> - <serial>` (e.g. `F-07 - 342206300`),
 which `splitWtg` splits. A value without " - " is all WTG ID, and an empty half shows "—". The
 CSV download has the same columns.
+
+### Access and handover (8 Dec 2026)
+
+[`docs/HANDOVER.md`](HANDOVER.md) explains how to give co-leads and managers access, and how to
+move every account behind the app off one person. **Settings → Ownership & handover**
+(managers and admins; `lib/ownership.ts`, pure and tested) checks what the app can see:
+- at least two admins;
+- at least two `ADMIN_EMAILS`;
+- whose account `ASANA_TOKEN` belongs to (Asana `GET /users/me`, cached for an hour). It warns
+  until `ASANA_TOKEN_SHARED=1` says the token is from a shared account;
+- the Google service account the sheets must stay shared with.

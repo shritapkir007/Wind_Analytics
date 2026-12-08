@@ -32,6 +32,22 @@ async function get<T>(path: string, attempt = 0): Promise<T> {
   return (await res.json()) as T;
 }
 
+let ownerCache: { at: number; v: { name: string | null; email: string | null } | { error: string } } | null = null;
+/** Whose account ASANA_TOKEN belongs to (cached for an hour). null when no token is set. */
+export async function asanaTokenOwner(): Promise<{ name: string | null; email: string | null } | { error: string } | null> {
+  if (!asanaConfigured()) return null;
+  if (ownerCache && Date.now() - ownerCache.at < 3_600_000) return ownerCache.v;
+  let v: { name: string | null; email: string | null } | { error: string };
+  try {
+    const r = await get<{ data: { name?: string; email?: string } }>("/users/me?opt_fields=name,email");
+    v = { name: r.data.name ?? null, email: r.data.email?.toLowerCase() ?? null };
+  } catch (e) {
+    v = { error: e instanceof Error ? e.message : String(e) };
+  }
+  ownerCache = { at: Date.now(), v };
+  return v;
+}
+
 type Page<T> = { data: T[]; next_page: { offset: string } | null };
 
 async function all<T>(path: string): Promise<T[]> {

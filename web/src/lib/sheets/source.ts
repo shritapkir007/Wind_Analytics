@@ -13,6 +13,15 @@ export interface SheetSource {
 
 // ---------------- Google Sheets API (read-only service account) ----------------
 
+/** The service account's address (not a secret): the sheets must stay shared with it. null when not set or unreadable. */
+export function serviceAccountEmail(): string | null {
+  try {
+    return serviceAccount().client_email || null;
+  } catch {
+    return null;
+  }
+}
+
 function serviceAccount(): { client_email: string; private_key: string } {
   const raw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
   if (raw) {
