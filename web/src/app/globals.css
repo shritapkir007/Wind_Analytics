@@ -389,21 +389,6 @@ a.hero-stat:hover {
   a.hero-stat:hover {
     transform: translateY(-2px);
   }
-  .fade-in > * {
-    animation: fade-in 0.4s ease-out both;
-  }
-  .fade-in > *:nth-child(2) {
-    animation-delay: 0.04s;
-  }
-  .fade-in > *:nth-child(3) {
-    animation-delay: 0.08s;
-  }
-  .fade-in > *:nth-child(4) {
-    animation-delay: 0.12s;
-  }
-  .fade-in > *:nth-child(n + 5) {
-    animation-delay: 0.16s;
-  }
 }
 .wind-rotor {
   transform-box: fill-box;
