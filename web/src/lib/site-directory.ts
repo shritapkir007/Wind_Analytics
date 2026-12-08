@@ -16,6 +16,8 @@ export interface DirTask {
   analysisTeam: string | null;
   /** The WTG's Insights link (Core Insights Link, else Insights link). */
   insightsUrl?: string | null;
+  /** When the task was created in Asana (YYYY-MM-DD): newer tasks are the more recent inspection. */
+  createdOn?: string | null;
 }
 
 /** work = Prescreen / Analysis / FQC of the Wind Analysis Pipeline; all = every open task the app reads. */
@@ -36,17 +38,20 @@ export interface DirSite {
   qi: number;
   /** Open tasks in the scope. */
   tasks: number;
-  /** Site-level Insights inspection links, most WTGs first (a site can have several inspections). */
+  /**
+   * One Insights link per site inspection, most recent first (a site can have several). Each is the
+   * Core Insights Link of that inspection's newest task, exactly as Asana stores it: it opens the
+   * site's inspection page in Insights (Inspections › <site>, the WTG list).
+   */
   insights: string[];
 }
 
 /**
- * Site-level Insights link from a WTG's Core Insights Link: WTGs of one site inspection share
- * /inspections/<mission>/<site inspection> and differ only in assetInspectionId, so that part is
- * dropped (the organisation id is kept). Other links (e.g. the per-mission share link) have no
- * site-level form: null.
+ * The site inspection a Core Insights Link belongs to (WTGs of one site inspection share
+ * /inspections/<mission>/<site inspection>), or null for other links, e.g. the per-mission share
+ * link. The link itself is used as stored: Insights needs its assetInspectionId to open the page.
  */
-export function siteInsightsUrl(url: string | null | undefined): string | null {
+export function siteInspectionKey(url: string | null | undefined): string | null {
   if (!url) return null;
   let u: URL;
   try {
@@ -54,10 +59,8 @@ export function siteInsightsUrl(url: string | null | undefined): string | null {
   } catch {
     return null;
   }
-  const m = u.pathname.match(/^\/inspections\/([A-Za-z0-9]+)\/([A-Za-z0-9]+)\/?/);
-  if (u.protocol !== "https:" || !m) return null;
-  const oid = u.searchParams.get("oid");
-  return `https://${u.host}/inspections/${m[1]}/${m[2]}${oid ? `?oid=${encodeURIComponent(oid)}` : ""}`;
+  const m = u.pathname.match(/^\/inspections\/([A-Za-z0-9]+)\/([A-Za-z0-9]+)(?:\/|$)/);
+  return u.protocol === "https:" && m ? `${u.host}/${m[1]}/${m[2]}` : null;
 }
 
 const TYPE_ORDER = ["External", "Internal", "ZDT"];
@@ -74,7 +77,7 @@ const bump = (c: Map<string, number>, v: string | null | undefined) => {
 
 /** One row per site (same name ignoring case, spaces and punctuation), sorted by customer then site. */
 export function buildSiteDirectory(tasks: DirTask[], scope: DirScope = "work"): DirSite[] {
-  const acc = new Map<string, { names: Map<string, number>; customers: Map<string, number>; types: Map<string, number>; teams: Map<string, number>; insights: Map<string, number>; prescreen: number; analysis: number; fqc: number; qi: number; tasks: number }>();
+  const acc = new Map<string, { names: Map<string, number>; customers: Map<string, number>; types: Map<string, number>; teams: Map<string, number>; insights: Map<string, { url: string; on: string }>; prescreen: number; analysis: number; fqc: number; qi: number; tasks: number }>();
   for (const t of tasks) {
     const key = t.site?.trim() ? norm(t.site) : "";
     if (!key || !inScope(t, scope)) continue;
@@ -84,7 +87,12 @@ export function buildSiteDirectory(tasks: DirTask[], scope: DirScope = "work"): 
     bump(a.customers, t.client);
     bump(a.types, t.inspectionType ? shortType(t.inspectionType) : null);
     bump(a.teams, t.analysisTeam);
-    bump(a.insights, siteInsightsUrl(t.insightsUrl));
+    const ik = siteInspectionKey(t.insightsUrl);
+    if (ik && t.insightsUrl) {
+      const on = t.createdOn ?? "";
+      const cur = a.insights.get(ik);
+      if (!cur || on > cur.on) a.insights.set(ik, { url: t.insightsUrl, on });
+    }
     const sec = norm(t.section);
     if (t.board === "pipeline" && sec === "prescreen") a.prescreen++;
     if (t.board === "pipeline" && sec === "analysis") a.analysis++;
@@ -103,7 +111,7 @@ export function buildSiteDirectory(tasks: DirTask[], scope: DirScope = "work"): 
       fqc: a.fqc,
       qi: a.qi,
       tasks: a.tasks,
-      insights: ranked(a.insights),
+      insights: [...a.insights.values()].sort((x, y) => y.on.localeCompare(x.on) || x.url.localeCompare(y.url)).map((v) => v.url),
     }))
     .sort((x, y) => (x.customers[0] ?? "~").localeCompare(y.customers[0] ?? "~") || x.site.localeCompare(y.site));
 }

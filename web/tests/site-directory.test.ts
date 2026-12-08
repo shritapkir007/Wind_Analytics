@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSiteDirectory, dirOptions, directoryTsv, filterDirectory, siteExplorerHref, siteInsightsUrl, type DirTask } from "@/lib/site-directory";
+import { buildSiteDirectory, dirOptions, directoryTsv, filterDirectory, siteExplorerHref, siteInspectionKey, type DirTask } from "@/lib/site-directory";
 
 const t = (board: string, section: string, site: string | null, client: string | null, type: string | null, team: string | null = "Zeitview"): DirTask => ({ board, section, site, client, inspectionType: type, analysisTeam: team });
 const tasks = [
@@ -51,25 +51,28 @@ describe("All Asana sites", () => {
   });
 
   it("links each site to its Insights inspection(s) and its Asana tasks", () => {
-    // live format: WTGs of one site inspection differ only in assetInspectionId
-    const wtg = (id: string, insp = "DBSI3344719610") => `https://insights.zeitview.com/inspections/DBML0904247899/${insp}?assetInspectionId=${id}&oid=DBORG9078075068`;
-    const site = "https://insights.zeitview.com/inspections/DBML0904247899/DBSI3344719610?oid=DBORG9078075068";
-    expect(siteInsightsUrl(wtg("47677e4a"))).toBe(site);
-    expect(siteInsightsUrl("https://insights.zeitview.com/inspections/DBML1/DBSI2/DBI5-22?oid=O1&assetClass=Wind&inspectionTab=anomalies")).toBe("https://insights.zeitview.com/inspections/DBML1/DBSI2?oid=O1");
-    // per-mission share links have no site-level form; non-https and junk are refused
-    expect(siteInsightsUrl("https://insights.zeitview.com/api/share/mission/DBM8714552473/url?redirect=true")).toBeNull();
-    expect(siteInsightsUrl("http://insights.zeitview.com/inspections/A/B")).toBeNull();
-    expect(siteInsightsUrl("not a url")).toBeNull();
-    expect(siteInsightsUrl(null)).toBeNull();
+    // live format (CleanMax Honavad, Dec 2026): WTGs of one site inspection differ only in assetInspectionId
+    const wtg = (id: string, insp = "DBSI0105167191") => `https://insights.zeitview.com/inspections/DBML1457236262/${insp}?assetInspectionId=${id}&oid=DBORG0802691941`;
+    expect(siteInspectionKey(wtg("8552df35"))).toBe("insights.zeitview.com/DBML1457236262/DBSI0105167191");
+    expect(siteInspectionKey("https://insights.zeitview.com/inspections/DBML1/DBSI2/DBI5-22?oid=O1&assetClass=Wind&inspectionTab=anomalies")).toBe("insights.zeitview.com/DBML1/DBSI2");
+    // per-mission share links are not a site inspection; non-https and junk are refused
+    expect(siteInspectionKey("https://insights.zeitview.com/api/share/mission/DBM8714552473/url?redirect=true")).toBeNull();
+    expect(siteInspectionKey("http://insights.zeitview.com/inspections/A/B")).toBeNull();
+    expect(siteInspectionKey("not a url")).toBeNull();
+    expect(siteInspectionKey(null)).toBeNull();
 
+    const task = (section: string, insightsUrl: string | null, createdOn: string) => ({ ...t("pipeline", section, "Honavad", "Envision", "Blade External"), insightsUrl, createdOn });
     const withLinks = [
-      { ...t("pipeline", "Analysis", "Vaspet-4", "Renew", "Blade External"), insightsUrl: wtg("a1") },
-      { ...t("pipeline", "Analysis", "Vaspet-4", "Renew", "Blade External"), insightsUrl: wtg("a2") },
-      { ...t("pipeline", "FQC", "Vaspet-4", "Renew", "Blade External"), insightsUrl: wtg("b1", "DBSI9") },
-      { ...t("pipeline", "FQC", "Vaspet-4", "Renew", "Blade External"), insightsUrl: null },
+      task("Analysis", wtg("old-inspection", "DBSI9"), "2026-10-02"),
+      task("FQC", wtg("hon-32"), "2026-11-26"),
+      task("FQC", wtg("hon-79"), "2026-12-06"),
+      task("Analysis", wtg("hon-02"), "2026-12-02"),
+      task("FQC", "https://insights.zeitview.com/api/share/mission/DBM1/url?redirect=true", "2026-12-07"),
+      task("FQC", null, "2026-12-07"),
     ];
     const [v] = buildSiteDirectory(withLinks);
-    expect(v.insights).toEqual([site, "https://insights.zeitview.com/inspections/DBML0904247899/DBSI9?oid=DBORG9078075068"]);
+    // the full stored link (with assetInspectionId) of the newest task, newest inspection first
+    expect(v.insights).toEqual([wtg("hon-79"), wtg("old-inspection", "DBSI9")]);
     expect(directoryTsv([v]).split("\n")[1].endsWith(`\t${v.insights.join(" ")}`)).toBe(true);
 
     expect(siteExplorerHref("Envision_  CleanMax Honavad", "work")).toBe("/asana?site=Envision_++CleanMax+Honavad&raised=include&inwork=1");
