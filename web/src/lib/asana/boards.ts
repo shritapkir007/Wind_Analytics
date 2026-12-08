@@ -270,6 +270,17 @@ export interface ExplorerTask {
 }
 
 /** Boards shown in the explorer (Skyspecs' 3,000+ upload tasks have no client/region fields). */
+/** Asana's "WTG ID#" is "<WTG ID> - <serial>" (e.g. "F-07 - 342206300", "HON-02 - HON-02"): split it for the explorer's columns. */
+export function splitWtg(v: string | null | undefined): { id: string | null; serial: string | null } {
+  if (!v?.trim()) return { id: null, serial: null };
+  const t = ` ${v} `; // so a dash at either end still splits ("T-25 - ", " - 89836")
+  const i = t.indexOf(" - ");
+  if (i < 0) return { id: v.trim(), serial: null };
+  const id = t.slice(0, i).trim();
+  const serial = t.slice(i + 3).trim();
+  return { id: id || serial || null, serial: id && serial ? serial : null };
+}
+
 export const EXPLORER_BOARDS = ["pipeline", "qi", "int_hq", "zdt_hq", "critical"];
 
 export function toExplorerTask(board: string, t: OpenTask): ExplorerTask | null {

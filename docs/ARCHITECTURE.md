@@ -733,3 +733,10 @@ The "All Asana sites" tab has two link columns:
   days up to it), per day, per week above 45 days and per month above 120. They stop at the
   latest day whose output is in, so a half-logged today doesn't show as a drop. Days with no
   presence and no output (weekends, holidays) are left out.
+
+### Asana explorer: Site, WTG ID and Serial columns (8 Dec 2026)
+
+The task table has separate **Site** (Asana "Site Name"), **WTG ID** and **Serial #** columns.
+Asana keeps the WTG as one field, "WTG ID#" = `<WTG ID> - <serial>` (e.g. `F-07 - 342206300`),
+which `splitWtg` splits. A value without " - " is all WTG ID, and an empty half shows "—". The
+CSV download has the same columns.
