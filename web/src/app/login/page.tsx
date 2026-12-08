@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { Wind } from "lucide-react";
+import Image from "next/image";
 import { auth, signIn } from "@/auth";
 import { devBypass } from "@/auth.config";
 
@@ -12,10 +12,9 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   return (
     <main className="flex min-h-screen items-center justify-center bg-page px-4">
       <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-8 shadow-card">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--s1)] text-white">
-          <Wind size={20} aria-hidden />
-        </span>
-        <h1 className="mt-4 text-[20px] font-semibold text-ink">Wind Ops</h1>
+        <Image src="/brand/zeitview-logo.png" alt="Zeitview" width={690} height={239} className="logo-on-light h-9 w-auto" priority />
+        <Image src="/brand/zeitview-logo-white.png" alt="Zeitview" width={690} height={240} className="logo-on-dark h-9 w-auto" priority />
+        <h1 className="mt-5 text-[20px] font-semibold text-ink">Wind Ops</h1>
         <p className="mt-1 text-[13.5px] text-ink-2">Team operations &amp; performance. Sign in with your @{domain} Google account.</p>
         {sp.error && (
           <p className="mt-4 rounded-lg bg-critical-soft px-3 py-2 text-[13px] text-critical" role="alert">

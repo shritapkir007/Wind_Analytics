@@ -5,7 +5,7 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Wind Ops",
+  title: "Wind Ops · Zeitview",
   description: "Team operations & performance — attendance, output, deliveries and tasks in one place.",
   robots: { index: false, follow: false },
 };

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useSyncWatch, type SyncWatch } from "./sync-watch";
@@ -28,7 +29,6 @@ import {
   Settings,
   Sun,
   Users,
-  Wind,
   X,
 } from "lucide-react";
 
@@ -131,14 +131,16 @@ function NavLinks({ collapsed, alertCount, nav, onNavigate }: { collapsed: boole
 
 function Brand({ collapsed }: { collapsed: boolean }) {
   return (
-    <div className="flex h-16 items-center gap-2.5 px-4">
-      <span className="brand-grad flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white shadow-[0_0_0_1px_rgba(255,255,255,0.12),0_8px_20px_-6px_rgba(59,108,240,0.7)]">
-        <Wind size={18} aria-hidden />
-      </span>
-      {!collapsed && (
-        <span className="leading-tight">
-          <span className="block text-[15px] font-semibold tracking-[-0.01em] text-white">Wind Ops</span>
-          <span className="block text-[11px] text-sidebar-ink">Team operations</span>
+    <div className={`flex h-16 items-center ${collapsed ? "justify-center px-2" : "gap-3 px-4"}`}>
+      {collapsed ? (
+        <Image src="/brand/zeitview-mark.png" alt="Zeitview Wind Ops" width={233} height={114} className="h-auto w-9" priority />
+      ) : (
+        <span className="flex min-w-0 flex-col gap-1">
+          <Image src="/brand/zeitview-logo-white.png" alt="Zeitview" width={690} height={240} className="h-[30px] w-auto self-start" priority />
+          <span className="flex items-center gap-1.5 text-[11px] font-medium tracking-[0.12em] text-sidebar-ink uppercase">
+            <span className="h-1 w-1 rounded-full bg-accent" aria-hidden />
+            Wind Ops
+          </span>
         </span>
       )}
     </div>

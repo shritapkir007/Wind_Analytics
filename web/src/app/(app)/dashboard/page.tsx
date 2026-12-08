@@ -136,8 +136,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <Turbines className="pointer-events-none absolute top-14 right-[-20px] hidden sm:block h-[130px] w-[270px] text-white/40 sm:right-[-10px] md:top-12 md:h-[170px] md:w-[360px] md:text-white/55" />
         <div className="relative flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold tracking-[0.14em] text-white/85 uppercase backdrop-blur-sm"><span className="h-1.5 w-1.5 rounded-full bg-[#22d3ee] shadow-[0_0_8px_#22d3ee]" aria-hidden />Wind Analytics · Command Center</p>
-            <h1 id="dash-title" className="mt-3 bg-gradient-to-r from-white via-white to-[#a5f3fc] bg-clip-text text-[28px] font-bold tracking-[-0.025em] text-transparent md:text-[34px]">
+            <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold tracking-[0.14em] text-white/85 uppercase backdrop-blur-sm"><span className="h-1.5 w-1.5 rounded-full bg-[#a99fff] shadow-[0_0_8px_#a99fff]" aria-hidden />Wind Analytics · Command Center</p>
+            <h1 id="dash-title" className="mt-3 bg-gradient-to-r from-white via-white to-[#cfc8ff] bg-clip-text text-[28px] font-bold tracking-[-0.025em] text-transparent md:text-[34px]">
               {now}
             </h1>
             <p className="mt-1 text-[13px] text-white/80">
