@@ -14,6 +14,8 @@ export interface DirTask {
   client: string | null;
   inspectionType: string | null;
   analysisTeam: string | null;
+  /** The WTG's Insights link (Core Insights Link, else Insights link). */
+  insightsUrl?: string | null;
 }
 
 /** work = Prescreen / Analysis / FQC of the Wind Analysis Pipeline; all = every open task the app reads. */
@@ -34,6 +36,28 @@ export interface DirSite {
   qi: number;
   /** Open tasks in the scope. */
   tasks: number;
+  /** Site-level Insights inspection links, most WTGs first (a site can have several inspections). */
+  insights: string[];
+}
+
+/**
+ * Site-level Insights link from a WTG's Core Insights Link: WTGs of one site inspection share
+ * /inspections/<mission>/<site inspection> and differ only in assetInspectionId, so that part is
+ * dropped (the organisation id is kept). Other links (e.g. the per-mission share link) have no
+ * site-level form: null.
+ */
+export function siteInsightsUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  const m = u.pathname.match(/^\/inspections\/([A-Za-z0-9]+)\/([A-Za-z0-9]+)\/?/);
+  if (u.protocol !== "https:" || !m) return null;
+  const oid = u.searchParams.get("oid");
+  return `https://${u.host}/inspections/${m[1]}/${m[2]}${oid ? `?oid=${encodeURIComponent(oid)}` : ""}`;
 }
 
 const TYPE_ORDER = ["External", "Internal", "ZDT"];
@@ -50,16 +74,17 @@ const bump = (c: Map<string, number>, v: string | null | undefined) => {
 
 /** One row per site (same name ignoring case, spaces and punctuation), sorted by customer then site. */
 export function buildSiteDirectory(tasks: DirTask[], scope: DirScope = "work"): DirSite[] {
-  const acc = new Map<string, { names: Map<string, number>; customers: Map<string, number>; types: Map<string, number>; teams: Map<string, number>; prescreen: number; analysis: number; fqc: number; qi: number; tasks: number }>();
+  const acc = new Map<string, { names: Map<string, number>; customers: Map<string, number>; types: Map<string, number>; teams: Map<string, number>; insights: Map<string, number>; prescreen: number; analysis: number; fqc: number; qi: number; tasks: number }>();
   for (const t of tasks) {
     const key = t.site?.trim() ? norm(t.site) : "";
     if (!key || !inScope(t, scope)) continue;
     let a = acc.get(key);
-    if (!a) acc.set(key, (a = { names: new Map(), customers: new Map(), types: new Map(), teams: new Map(), prescreen: 0, analysis: 0, fqc: 0, qi: 0, tasks: 0 }));
+    if (!a) acc.set(key, (a = { names: new Map(), customers: new Map(), types: new Map(), teams: new Map(), insights: new Map(), prescreen: 0, analysis: 0, fqc: 0, qi: 0, tasks: 0 }));
     bump(a.names, t.site);
     bump(a.customers, t.client);
     bump(a.types, t.inspectionType ? shortType(t.inspectionType) : null);
     bump(a.teams, t.analysisTeam);
+    bump(a.insights, siteInsightsUrl(t.insightsUrl));
     const sec = norm(t.section);
     if (t.board === "pipeline" && sec === "prescreen") a.prescreen++;
     if (t.board === "pipeline" && sec === "analysis") a.analysis++;
@@ -78,6 +103,7 @@ export function buildSiteDirectory(tasks: DirTask[], scope: DirScope = "work"): 
       fqc: a.fqc,
       qi: a.qi,
       tasks: a.tasks,
+      insights: ranked(a.insights),
     }))
     .sort((x, y) => (x.customers[0] ?? "~").localeCompare(y.customers[0] ?? "~") || x.site.localeCompare(y.site));
 }
@@ -123,5 +149,13 @@ export function dirOptions(rows: DirSite[], f: DirFilters, k: DirFilterKey) {
 /** Tab-separated, with a header: pastes into a spreadsheet as columns. */
 export function directoryTsv(rows: DirSite[]): string {
   const line = (cells: (string | number)[]) => cells.map((c) => String(c).replace(/[\t\r\n]+/g, " ")).join("\t");
-  return [line(["Site", "Customer", "Inspection type", "Analysis team", "Prescreen", "Analysis", "FQC", "QI", "Open tasks"]), ...rows.map((s) => line([s.site, s.customers.join(", "), s.types.join(", "), s.teams.join(", "), s.prescreen, s.analysis, s.fqc, s.qi, s.tasks]))].join("\n");
+  return [line(["Site", "Customer", "Inspection type", "Analysis team", "Prescreen", "Analysis", "FQC", "QI", "Open tasks", "Insights link"]), ...rows.map((s) => line([s.site, s.customers.join(", "), s.types.join(", "), s.teams.join(", "), s.prescreen, s.analysis, s.fqc, s.qi, s.tasks, s.insights.join(" ")]))].join("\n");
+}
+
+/** The Asana explorer showing exactly the tasks a row counts (same site, same scope, every status). */
+export function siteExplorerHref(site: string, scope: DirScope): string {
+  const p = new URLSearchParams({ site, raised: "include" });
+  if (scope === "all") p.set("board", "all");
+  else p.set("inwork", "1");
+  return `/asana?${p}`;
 }

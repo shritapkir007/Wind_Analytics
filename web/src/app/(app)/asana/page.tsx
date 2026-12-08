@@ -38,7 +38,7 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const one = (k: string) => (typeof sp[k] === "string" && sp[k] ? (sp[k] as string) : undefined);
   const raisedParam = one("raised");
-  const f: ExplorerFilters = { overdue: one("overdue") === "1", inWork: one("inwork") === "1", q: one("q"), raised: raisedParam === "include" || raisedParam === "only" ? raisedParam : "exclude" };
+  const f: ExplorerFilters = { overdue: one("overdue") === "1", inWork: one("inwork") === "1", q: one("q"), site: one("site"), raised: raisedParam === "include" || raisedParam === "only" ? raisedParam : "exclude" };
   const many = (k: string) => {
     const v = ([] as (string | undefined)[]).concat(sp[k]).filter((x): x is string => Boolean(x));
     return v.length ? [...new Set(v)] : undefined;
@@ -58,7 +58,7 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
     const p = new URLSearchParams();
     // the default board stays out of the URL; no board at all is written as board=all
     const board = "board" in over ? ([] as (string | undefined)[]).concat(over.board).filter(Boolean).length ? over.board : ALL_BOARDS : boardDefault ? undefined : boardAll ? ALL_BOARDS : f.board;
-    for (const [k, v] of Object.entries({ ...Object.fromEntries((Object.keys(FILTER_FIELDS) as FilterKey[]).map((k) => [k, f[k]])), overdue: f.overdue ? "1" : undefined, inwork: f.inWork ? "1" : undefined, raised: f.raised === "exclude" ? undefined : f.raised, q: f.q, ...over, board }))
+    for (const [k, v] of Object.entries({ ...Object.fromEntries((Object.keys(FILTER_FIELDS) as FilterKey[]).map((k) => [k, f[k]])), overdue: f.overdue ? "1" : undefined, inwork: f.inWork ? "1" : undefined, raised: f.raised === "exclude" ? undefined : f.raised, q: f.q, site: f.site, ...over, board }))
       for (const one of ([] as (string | undefined)[]).concat(v)) if (one) p.append(k, one);
     const s = p.toString();
     return `/asana${s ? `?${s}` : ""}`;
@@ -113,6 +113,7 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
           <Card className="mb-4">
             <CardBody>
               <AutoSubmitForm action="/asana" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
+                {f.site && <input type="hidden" name="site" value={f.site} />}
                 {(Object.keys(FILTER_FIELDS) as FilterKey[]).map((k) => (
                   <div key={k} className="min-w-0">
                     <label htmlFor={`f-${k}`} className="mb-0.5 block text-[11.5px] font-medium text-ink-2">
@@ -163,7 +164,7 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
                   </Link>
                 </div>
               </AutoSubmitForm>
-              {(active.length > 0 || f.overdue || f.inWork || f.raised !== "exclude" || f.q) && (
+              {(active.length > 0 || f.overdue || f.inWork || f.raised !== "exclude" || f.q || f.site) && (
                 <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Active filters">
                   {active.flatMap((k) =>
                     f[k]!.map((v) => (
@@ -188,6 +189,11 @@ export default async function AsanaExplorer({ searchParams }: { searchParams: Pr
                   {f.raised !== "exclude" && (
                     <li>
                       <Link href={href({ raised: undefined })} className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] text-accent">{f.raised === "only" ? "Only tasks not in active work" : "Tasks not in active work counted"} <X size={12} aria-label="remove" /></Link>
+                    </li>
+                  )}
+                  {f.site && (
+                    <li>
+                      <Link href={href({ site: undefined })} className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] text-accent">Site: {f.site} <X size={12} aria-label="remove" /></Link>
                     </li>
                   )}
                   {f.q && (

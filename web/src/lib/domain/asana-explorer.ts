@@ -1,6 +1,6 @@
 import "server-only";
 import { getDb, schema } from "../db";
-import { isNotActive } from "../asana/boards";
+import { isNotActive, norm } from "../asana/boards";
 
 export type ExplorerRow = typeof schema.asanaTasks.$inferSelect;
 
@@ -23,7 +23,7 @@ export type FilterKey = keyof typeof FILTER_FIELDS;
 /** Tasks not in active work (Subtask Status not Priority / In Progress / Not Started): left out by default. */
 export type RaisedMode = "exclude" | "include" | "only";
 /** Each filter takes one or more values (a task matches any of them). */
-export type ExplorerFilters = Partial<Record<FilterKey, string[]>> & { overdue?: boolean; inWork?: boolean; q?: string; raised?: RaisedMode };
+export type ExplorerFilters = Partial<Record<FilterKey, string[]>> & { overdue?: boolean; inWork?: boolean; q?: string; raised?: RaisedMode; /** One site, matched ignoring case, spaces and punctuation (as the Sites page groups them). */ site?: string };
 
 /** In Prescreen / Analysis / FQC of the pipeline, with a Subtask Status other than Priority / In Progress / Not Started. */
 export const isRaised = (r: { board: string; section: string; status: string | null }) => isNotActive(r.board, r.section, r.status);
@@ -49,6 +49,7 @@ function matches(r: ExplorerRow, f: ExplorerFilters, today: string, skip?: Filte
   // Statuses picked by hand are shown as picked, even ones not in active work.
   if (mode === "exclude" && isRaised(r) && !f.status?.length) return false;
   if (mode === "only" && !isRaised(r)) return false;
+  if (f.site && norm(f.site) && norm(r.site ?? "") !== norm(f.site)) return false;
   if (f.q) {
     const q = f.q.toLowerCase();
     if (![r.name, r.site, r.wtg, r.client].some((x) => x?.toLowerCase().includes(q))) return false;

@@ -177,6 +177,12 @@ describe("Asana explorer", async () => {
     expect(r.options.client.map((o) => o.key).sort()).toEqual(["(not set)", "Vestas"]);
     expect(exploreRows(all, { overdue: true }, "2026-12-02").total).toBe(1);
     expect(exploreRows(all, { q: "vest" }, "2026-12-02").total).toBe(1);
+    // site = one site, spelled any way (as the Sites page groups it); with the Sites link's filters
+    // (in work + every status) it shows exactly the tasks the Sites row counts
+    const sites = [row({ site: "Envision_  CleanMax Honavad" }), row({ site: "Envision_ CleanMax Honavad", section: "FQC" }), row({ site: "Envision_ CleanMax Honavad", status: "On Hold" }), row({ site: "Envision_ CleanMax Honavad", section: "Pending Upload" }), row({ site: "Envision CleanMax Bijapur" })] as never[];
+    expect(exploreRows(sites, { site: "envision cleanmax honavad" }, "2026-12-02").total).toBe(3);
+    expect(exploreRows(sites, { site: "Envision_  CleanMax Honavad", inWork: true, raised: "include" }, "2026-12-02").total).toBe(3);
+    expect(exploreRows(sites, { site: "!!" }, "2026-12-02").total).toBe(4); // nothing left to match on: ignored
     // the On Hold task is not in active work: left out unless asked for
     expect(exploreRows(all, {}, "2026-12-02").onHold).toBe(0);
     expect(exploreRows(all, { raised: "include" }, "2026-12-02").onHold).toBe(1);

@@ -682,3 +682,18 @@ The Reports page and its exports are built by one function, `buildFullReport`
   Excel files carry the tag; Excel colours it and adds filters to every sheet.
 - Previous / Next buttons step through days, weeks or months (Next stops at today).
 
+### Sites: Insights and Asana links (8 Dec 2026)
+
+The "All Asana sites" tab has two link columns:
+- **Insights**: the site's inspection in Insights, built from its WTGs' Core Insights Links. WTGs of
+  one site inspection share `/inspections/<mission>/<site inspection>` and differ only in
+  `assetInspectionId`, so that part is dropped (`siteInsightsUrl`). A site with several
+  inspections gets one link each, most WTGs first. The per-mission share link ("Insights link")
+  has no site-level form, so a site with only those shows "—". "Copy table" adds an
+  "Insights link" column.
+- **Asana**: Asana has no site-level item (each WTG is a task), so the link opens the Asana
+  explorer on that site (`/asana?site=…`), where every task opens in Asana and in Insights. The
+  explorer's `site` filter matches the site ignoring case, spaces and punctuation (as the Sites
+  page groups names), and the link also sets the row's scope and every status, so the explorer
+  shows exactly the row's "Open tasks".
+

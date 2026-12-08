@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSiteDirectory, dirOptions, directoryTsv, filterDirectory, type DirTask } from "@/lib/site-directory";
+import { buildSiteDirectory, dirOptions, directoryTsv, filterDirectory, siteExplorerHref, siteInsightsUrl, type DirTask } from "@/lib/site-directory";
 
 const t = (board: string, section: string, site: string | null, client: string | null, type: string | null, team: string | null = "Zeitview"): DirTask => ({ board, section, site, client, inspectionType: type, analysisTeam: team });
 const tasks = [
@@ -46,7 +46,33 @@ describe("All Asana sites", () => {
 
   it("copies as a tab-separated table", () => {
     const tsv = directoryTsv(rows.slice(0, 1)).split("\n");
-    expect(tsv[0]).toBe("Site\tCustomer\tInspection type\tAnalysis team\tPrescreen\tAnalysis\tFQC\tQI\tOpen tasks");
-    expect(tsv[1]).toBe("Caddo\tGE, Allete\tExternal\tAccurance, Zeitview\t0\t3\t0\t0\t3");
+    expect(tsv[0]).toBe("Site\tCustomer\tInspection type\tAnalysis team\tPrescreen\tAnalysis\tFQC\tQI\tOpen tasks\tInsights link");
+    expect(tsv[1]).toBe("Caddo\tGE, Allete\tExternal\tAccurance, Zeitview\t0\t3\t0\t0\t3\t");
+  });
+
+  it("links each site to its Insights inspection(s) and its Asana tasks", () => {
+    // live format: WTGs of one site inspection differ only in assetInspectionId
+    const wtg = (id: string, insp = "DBSI3344719610") => `https://insights.zeitview.com/inspections/DBML0904247899/${insp}?assetInspectionId=${id}&oid=DBORG9078075068`;
+    const site = "https://insights.zeitview.com/inspections/DBML0904247899/DBSI3344719610?oid=DBORG9078075068";
+    expect(siteInsightsUrl(wtg("47677e4a"))).toBe(site);
+    expect(siteInsightsUrl("https://insights.zeitview.com/inspections/DBML1/DBSI2/DBI5-22?oid=O1&assetClass=Wind&inspectionTab=anomalies")).toBe("https://insights.zeitview.com/inspections/DBML1/DBSI2?oid=O1");
+    // per-mission share links have no site-level form; non-https and junk are refused
+    expect(siteInsightsUrl("https://insights.zeitview.com/api/share/mission/DBM8714552473/url?redirect=true")).toBeNull();
+    expect(siteInsightsUrl("http://insights.zeitview.com/inspections/A/B")).toBeNull();
+    expect(siteInsightsUrl("not a url")).toBeNull();
+    expect(siteInsightsUrl(null)).toBeNull();
+
+    const withLinks = [
+      { ...t("pipeline", "Analysis", "Vaspet-4", "Renew", "Blade External"), insightsUrl: wtg("a1") },
+      { ...t("pipeline", "Analysis", "Vaspet-4", "Renew", "Blade External"), insightsUrl: wtg("a2") },
+      { ...t("pipeline", "FQC", "Vaspet-4", "Renew", "Blade External"), insightsUrl: wtg("b1", "DBSI9") },
+      { ...t("pipeline", "FQC", "Vaspet-4", "Renew", "Blade External"), insightsUrl: null },
+    ];
+    const [v] = buildSiteDirectory(withLinks);
+    expect(v.insights).toEqual([site, "https://insights.zeitview.com/inspections/DBML0904247899/DBSI9?oid=DBORG9078075068"]);
+    expect(directoryTsv([v]).split("\n")[1].endsWith(`\t${v.insights.join(" ")}`)).toBe(true);
+
+    expect(siteExplorerHref("Envision_  CleanMax Honavad", "work")).toBe("/asana?site=Envision_++CleanMax+Honavad&raised=include&inwork=1");
+    expect(siteExplorerHref("Caddo", "all")).toBe("/asana?site=Caddo&raised=include&board=all");
   });
 });
