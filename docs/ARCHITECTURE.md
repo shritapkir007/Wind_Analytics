@@ -753,3 +753,21 @@ move every account behind the app off one person. **Settings → Ownership & han
 - whose account `ASANA_TOKEN` belongs to (Asana `GET /users/me`, cached for an hour). It warns
   until `ASANA_TOKEN_SHARED=1` says the token is from a shared account;
 - the Google service account the sheets must stay shared with.
+
+### Zeitview branding (8 Dec 2026)
+
+* **Logos** in `web/public/brand/`:
+  * `zeitview-logo.png`, dark wordmark, for light backgrounds;
+  * `zeitview-logo-white.png`, for the dark sidebar and dark mode;
+  * `zeitview-mark.png`, the purple arc alone, for the collapsed sidebar.
+
+  The browser tab icon (`src/app/icon.png`, `apple-icon.png`) is the arc on white. The sign-in
+  page switches between the two wordmarks with `.logo-on-light` / `.logo-on-dark`, which follow
+  both the system theme and the theme toggle. The middleware lets `/brand/` and the icons through
+  without sign-in.
+* **Colours** follow the logo:
+  * accent Zeitview purple `#5B48FB` (dark mode `#8B7DFF`, for contrast);
+  * neutral near-black ink `#181A1C`, and neutral greys instead of the earlier blue-tinted ones;
+  * the sidebar, hero, gradients and glows are purple.
+
+  Chart series colours are unchanged, so the External / Internal / ZDT colours stay the same.

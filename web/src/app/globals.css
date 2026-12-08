@@ -5,25 +5,25 @@
 /* ------------------------------------------------------------------ tokens (light) */
 :root {
   color-scheme: light;
-  --page: #f2f4f8;
+  --page: #f6f6f8;
   --surface: #ffffff;
-  --surface-2: #f1f4f9;
-  --surface-3: #e4e9f1;
-  --border: rgba(15, 23, 42, 0.08);
-  --border-strong: rgba(15, 23, 42, 0.15);
-  --ink: #0b1220;
-  --ink-2: #475267;
-  --muted: #747f93;
-  --grid: #e2e7ef;
-  --axis: #c2cad7;
-  --accent: #2459d6;
-  --accent-2: #0891b2;
-  --accent-3: #7c3aed;
-  --accent-soft: #e8eefc;
+  --surface-2: #f3f3f7;
+  --surface-3: #e7e7ee;
+  --border: rgba(24, 26, 28, 0.08);
+  --border-strong: rgba(24, 26, 28, 0.15);
+  --ink: #181a1c;
+  --ink-2: #4a4d57;
+  --muted: #7b7e8a;
+  --grid: #e6e6ed;
+  --axis: #c8c9d3;
+  --accent: #5b48fb;
+  --accent-2: #8576ff;
+  --accent-3: #3a2bc7;
+  --accent-soft: #efecff;
   --accent-ink: #ffffff;
-  --sidebar: #0a1226;
-  --sidebar-2: #17223b;
-  --sidebar-ink: #b7c3d9;
+  --sidebar: #111114;
+  --sidebar-2: #1d1d23;
+  --sidebar-ink: #b8b9c6;
   --sidebar-ink-strong: #ffffff;
   --good: #087a2e;
   --good-mark: #16a34a;
@@ -54,35 +54,35 @@
   --cal-training: #c9ecef;
   /* depth */
   --shadow: 0 1px 1px rgba(16, 24, 40, 0.03), 0 2px 6px -1px rgba(16, 24, 40, 0.05), 0 12px 28px -14px rgba(16, 24, 40, 0.14);
-  --shadow-hover: 0 2px 4px rgba(16, 24, 40, 0.04), 0 18px 40px -14px rgba(36, 89, 214, 0.28);
+  --shadow-hover: 0 2px 4px rgba(16, 24, 40, 0.04), 0 18px 40px -14px rgba(91, 72, 251, 0.28);
   --card-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 40%);
-  --brand-grad: linear-gradient(135deg, #2459d6 0%, #3b6cf0 45%, #0891b2 100%);
-  --aurora-1: rgba(59, 108, 240, 0.13);
-  --aurora-2: rgba(8, 145, 178, 0.1);
-  --aurora-3: rgba(124, 58, 237, 0.07);
+  --brand-grad: linear-gradient(135deg, #4532f0 0%, #5b48fb 45%, #8b7dff 100%);
+  --aurora-1: rgba(91, 72, 251, 0.11);
+  --aurora-2: rgba(139, 125, 255, 0.08);
+  --aurora-3: rgba(24, 26, 28, 0.04);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-theme="light"])) {
     color-scheme: dark;
-    --page: #060a13;
-    --surface: #0e1524;
-    --surface-2: #141d30;
-    --surface-3: #1d283f;
-    --border: rgba(148, 163, 184, 0.12);
-    --border-strong: rgba(148, 163, 184, 0.22);
-    --ink: #e9eef7;
-    --ink-2: #a9b4c8;
-    --muted: #7a879d;
-    --grid: #1d283f;
-    --axis: #2b3853;
-    --accent: #6ea4ff;
-    --accent-2: #22d3ee;
-    --accent-3: #a78bfa;
-    --accent-soft: #15254a;
-    --accent-ink: #061024;
-    --sidebar: #050912;
-    --sidebar-2: #131d33;
+    --page: #0a0a0d;
+    --surface: #131317;
+    --surface-2: #1a1a20;
+    --surface-3: #23232b;
+    --border: rgba(200, 200, 225, 0.1);
+    --border-strong: rgba(200, 200, 225, 0.2);
+    --ink: #ececf2;
+    --ink-2: #b1b2bf;
+    --muted: #838593;
+    --grid: #23232b;
+    --axis: #353542;
+    --accent: #8b7dff;
+    --accent-2: #a99fff;
+    --accent-3: #6a58ff;
+    --accent-soft: #211c4a;
+    --accent-ink: #0a0a0d;
+    --sidebar: #08080a;
+    --sidebar-2: #17171d;
     --good: #22c55e;
     --good-mark: #22c55e;
     --good-soft: #0f2a1b;
@@ -103,38 +103,38 @@
     --cal-half: #3d2a1d;
     --cal-pending: #4a3d12;
     --cal-absent: #5a2424;
-    --cal-off: #1a2133;
+    --cal-off: #1c1c24;
     --cal-holiday: #2f2a4a;
     --cal-training: #163a3e;
     --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 32px -16px rgba(0, 0, 0, 0.7);
-    --shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 20px 44px -16px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(110, 164, 255, 0.18);
+    --shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 20px 44px -16px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(139, 125, 255, 0.22);
     --card-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0) 40%);
-    --brand-grad: linear-gradient(135deg, #3b6cf0 0%, #4f86ff 45%, #06b6d4 100%);
-    --aurora-1: rgba(59, 108, 240, 0.16);
-    --aurora-2: rgba(6, 182, 212, 0.09);
-    --aurora-3: rgba(139, 92, 246, 0.09);
+    --brand-grad: linear-gradient(135deg, #5b48fb 0%, #6f5eff 45%, #9d91ff 100%);
+    --aurora-1: rgba(91, 72, 251, 0.16);
+    --aurora-2: rgba(139, 125, 255, 0.08);
+    --aurora-3: rgba(91, 72, 251, 0.06);
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --page: #060a13;
-  --surface: #0e1524;
-  --surface-2: #141d30;
-  --surface-3: #1d283f;
-  --border: rgba(148, 163, 184, 0.12);
-  --border-strong: rgba(148, 163, 184, 0.22);
-  --ink: #e9eef7;
-  --ink-2: #a9b4c8;
-  --muted: #7a879d;
-  --grid: #1d283f;
-  --axis: #2b3853;
-  --accent: #6ea4ff;
-  --accent-2: #22d3ee;
-  --accent-3: #a78bfa;
-  --accent-soft: #15254a;
-  --accent-ink: #061024;
-  --sidebar: #050912;
-  --sidebar-2: #131d33;
+  --page: #0a0a0d;
+  --surface: #131317;
+  --surface-2: #1a1a20;
+  --surface-3: #23232b;
+  --border: rgba(200, 200, 225, 0.1);
+  --border-strong: rgba(200, 200, 225, 0.2);
+  --ink: #ececf2;
+  --ink-2: #b1b2bf;
+  --muted: #838593;
+  --grid: #23232b;
+  --axis: #353542;
+  --accent: #8b7dff;
+  --accent-2: #a99fff;
+  --accent-3: #6a58ff;
+  --accent-soft: #211c4a;
+  --accent-ink: #0a0a0d;
+  --sidebar: #08080a;
+  --sidebar-2: #17171d;
   --good: #22c55e;
   --good-mark: #22c55e;
   --good-soft: #0f2a1b;
@@ -155,16 +155,16 @@
   --cal-half: #3d2a1d;
   --cal-pending: #4a3d12;
   --cal-absent: #5a2424;
-  --cal-off: #1a2133;
+  --cal-off: #1c1c24;
   --cal-holiday: #2f2a4a;
   --cal-training: #163a3e;
   --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 32px -16px rgba(0, 0, 0, 0.7);
-  --shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 20px 44px -16px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(110, 164, 255, 0.18);
+  --shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 20px 44px -16px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(139, 125, 255, 0.22);
   --card-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0) 40%);
-  --brand-grad: linear-gradient(135deg, #3b6cf0 0%, #4f86ff 45%, #06b6d4 100%);
-  --aurora-1: rgba(59, 108, 240, 0.16);
-  --aurora-2: rgba(6, 182, 212, 0.09);
-  --aurora-3: rgba(139, 92, 246, 0.09);
+  --brand-grad: linear-gradient(135deg, #5b48fb 0%, #6f5eff 45%, #9d91ff 100%);
+  --aurora-1: rgba(91, 72, 251, 0.16);
+  --aurora-2: rgba(139, 125, 255, 0.08);
+  --aurora-3: rgba(91, 72, 251, 0.06);
 }
 
 @theme inline {
@@ -285,18 +285,18 @@ body {
 /* the sidebar: deep navy with a glow at the top */
 .sidebar-bg {
   background:
-    radial-gradient(420px 260px at 0% 0%, rgba(59, 108, 240, 0.28), transparent 70%),
-    radial-gradient(360px 300px at 100% 100%, rgba(6, 182, 212, 0.12), transparent 70%),
-    linear-gradient(180deg, #0b1530 0%, var(--sidebar) 60%);
+    radial-gradient(420px 260px at 0% 0%, rgba(91, 72, 251, 0.3), transparent 70%),
+    radial-gradient(360px 300px at 100% 100%, rgba(139, 125, 255, 0.1), transparent 70%),
+    linear-gradient(180deg, #16142a 0%, var(--sidebar) 60%);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06);
 }
 .nav-active {
-  background: linear-gradient(90deg, rgba(79, 134, 255, 0.26), rgba(79, 134, 255, 0.06));
-  box-shadow: inset 0 0 0 1px rgba(125, 166, 255, 0.18);
+  background: linear-gradient(90deg, rgba(124, 108, 255, 0.3), rgba(124, 108, 255, 0.06));
+  box-shadow: inset 0 0 0 1px rgba(155, 143, 255, 0.22);
 }
 .nav-active-bar {
-  background: linear-gradient(180deg, #7aa8ff, #22d3ee);
-  box-shadow: 0 0 10px rgba(96, 165, 250, 0.8);
+  background: linear-gradient(180deg, #a99fff, #5b48fb);
+  box-shadow: 0 0 10px rgba(139, 125, 255, 0.85);
 }
 .glass {
   background: color-mix(in srgb, var(--page) 72%, transparent);
@@ -331,27 +331,27 @@ body {
 
 /* ---------- Wind theme: dashboard hero, turbines, wind streaks ---------- */
 :root {
-  --hero-from: #0b1a3f;
-  --hero-via: #1b4bb5;
-  --hero-to: #0e8aa6;
+  --hero-from: #151230;
+  --hero-via: #3a2bc7;
+  --hero-to: #5b48fb;
 }
 :root[data-theme="dark"] {
-  --hero-from: #070f26;
-  --hero-via: #143a8c;
-  --hero-to: #0a5f74;
+  --hero-from: #0c0a1e;
+  --hero-via: #2a1f95;
+  --hero-to: #4433d6;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --hero-from: #070f26;
-    --hero-via: #143a8c;
-    --hero-to: #0a5f74;
+    --hero-from: #0c0a1e;
+    --hero-via: #2a1f95;
+    --hero-to: #4433d6;
   }
 }
 .wind-hero {
   isolation: isolate;
   background:
-    radial-gradient(700px 320px at 92% -30%, rgba(34, 211, 238, 0.35), transparent 60%),
-    radial-gradient(620px 360px at -10% 120%, rgba(124, 58, 237, 0.35), transparent 60%),
+    radial-gradient(700px 320px at 92% -30%, rgba(169, 159, 255, 0.35), transparent 60%),
+    radial-gradient(620px 360px at -10% 120%, rgba(24, 26, 28, 0.4), transparent 60%),
     radial-gradient(1200px 300px at 85% -20%, rgba(255, 255, 255, 0.14), transparent 60%),
     linear-gradient(120deg, var(--hero-from), var(--hero-via) 55%, var(--hero-to));
   box-shadow:
@@ -419,3 +419,12 @@ a.hero-stat:hover {
 .spark-hit:hover {
   fill: color-mix(in srgb, var(--ink) 6%, transparent);
 }
+
+/* ------------------------------------------------------------------ logo per theme */
+.logo-on-dark { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .logo-on-light { display: none; }
+  :root:where(:not([data-theme="light"])) .logo-on-dark { display: block; }
+}
+:root[data-theme="dark"] .logo-on-light { display: none; }
+:root[data-theme="dark"] .logo-on-dark { display: block; }
