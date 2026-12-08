@@ -1,7 +1,8 @@
 // "Ownership & handover" checks on the Settings page: what the app depends on, and where a single
 // person is the only way in. Pure (no database, no network), so it is unit-tested.
 
-export type CheckStatus = "good" | "warning";
+/** good = done; todo = handover step that can wait (works today, depends on one person); warning = broken or missing. */
+export type CheckStatus = "good" | "todo" | "warning";
 export interface OwnershipCheck {
   id: string;
   title: string;
@@ -36,7 +37,7 @@ export function ownershipChecks(x: OwnershipInputs): OwnershipCheck[] {
       : {
           id: "admins",
           title: "Admins",
-          status: "warning",
+          status: admins.length === 1 ? "todo" : "warning",
           now: admins.length === 1 ? `Only one admin: ${admins[0]}.` : "No admin is set.",
           fix: "Add a second admin (a co-lead or the manager) below, so roles, settings and targets never depend on one person.",
         },
@@ -47,7 +48,7 @@ export function ownershipChecks(x: OwnershipInputs): OwnershipCheck[] {
       : {
           id: "env-admins",
           title: "Admins that cannot be locked out",
-          status: "warning",
+          status: x.envAdmins.length === 1 ? "todo" : "warning",
           now: `ADMIN_EMAILS in Vercel: ${list(x.envAdmins)}.`,
           fix: "Add a second address to ADMIN_EMAILS (comma-separated) in Vercel → Settings → Environment Variables, then redeploy. Those accounts stay admin even if a role is changed by mistake.",
         },
@@ -61,7 +62,7 @@ export function ownershipChecks(x: OwnershipInputs): OwnershipCheck[] {
     out.push({
       id: "asana",
       title: "Asana connection",
-      status: "warning",
+      status: "todo",
       now: `Asana is read with the token of ${[o.name, o.email && `(${o.email})`].filter(Boolean).join(" ")}. The app sees exactly the boards this account sees.`,
       fix: "If this is a person's own token, the pipeline stops updating when they leave or lose access to a board. Use a token from a shared Asana service account (or a team mailbox account) that is a member of every board, and replace ASANA_TOKEN in Vercel. Then set ASANA_TOKEN_SHARED=1 to clear this warning.",
     });
