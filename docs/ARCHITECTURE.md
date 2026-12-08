@@ -754,6 +754,13 @@ move every account behind the app off one person. **Settings → Ownership & han
   until `ASANA_TOKEN_SHARED=1` says the token is from a shared account;
 - the Google service account the sheets must stay shared with.
 
+Each item is **done** (green tick), **to do** (grey dashed circle) or **needs action** (amber):
+- *To do* is for handover steps that can wait, because the app works today but depends on one
+  person: one admin, one `ADMIN_EMAILS` entry, or a personal Asana token. The owner chose to keep
+  these on their name for now (8 Dec).
+- *Needs action* is for something missing or broken: no admin, no `ADMIN_EMAILS`, no or a failing
+  Asana token, or no Google service account.
+
 ### Zeitview branding (8 Dec 2026)
 
 * **Logos** in `web/public/brand/`:

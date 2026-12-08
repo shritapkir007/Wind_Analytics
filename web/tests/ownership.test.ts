@@ -7,10 +7,10 @@ const byId = (x: Parameters<typeof ownershipChecks>[0]) => Object.fromEntries(ow
 describe("ownership & handover checks", () => {
   it("flags a single admin, a single always-admin and a personal Asana token", () => {
     const c = byId(base);
-    expect(c.admins.status).toBe("warning");
+    expect(c.admins.status).toBe("todo");
     expect(c.admins.now).toBe("Only one admin: a@zeitview.com.");
-    expect(c["env-admins"].status).toBe("warning");
-    expect(c.asana.status).toBe("warning");
+    expect(c["env-admins"].status).toBe("todo");
+    expect(c.asana.status).toBe("todo");
     expect(c.asana.now).toContain("A Lead (a@zeitview.com)");
     expect(c.sheets.status).toBe("good");
   });
@@ -26,6 +26,11 @@ describe("ownership & handover checks", () => {
     expect(byId({ ...base, asanaOwner: null }).asana.now).toMatch(/No ASANA_TOKEN/);
     expect(byId({ ...base, asanaOwner: { error: "Asana 401: Not Authorized" } }).asana.now).toBe("The Asana token does not work: Asana 401: Not Authorized.");
     expect(byId({ ...base, serviceAccount: null }).sheets.status).toBe("warning");
+    // broken or missing stays a warning; one admin / a personal token is a to-do
+    expect(byId({ ...base, asanaOwner: null }).asana.status).toBe("warning");
+    expect(byId({ ...base, asanaOwner: { error: "x" } }).asana.status).toBe("warning");
+    expect(byId({ ...base, admins: [], envAdmins: [] }).admins.status).toBe("warning");
+    expect(byId({ ...base, envAdmins: [] })["env-admins"].status).toBe("warning");
     expect(byId({ ...base, admins: [], envAdmins: [] }).admins.now).toBe("No admin is set.");
   });
 });

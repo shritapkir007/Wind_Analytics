@@ -12,7 +12,7 @@ import { PROCESSES } from "@/lib/processes";
 import { ownershipChecks } from "@/lib/ownership";
 import { asanaTokenOwner } from "@/lib/asana/read";
 import { serviceAccountEmail } from "@/lib/sheets/source";
-import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleDashed } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 // Server actions on this page can run a full sheet sync (Sync now, Switch back to Google Sheets).
@@ -200,11 +200,14 @@ export default async function Settings() {
             <ul className="divide-y divide-line">
               {ownership.map((c) => (
                 <li key={c.id} className="flex gap-3 px-5 py-3">
-                  {c.status === "good" ? <CheckCircle2 size={17} className="mt-0.5 shrink-0 text-good" aria-label="OK" /> : <AlertTriangle size={17} className="mt-0.5 shrink-0 text-warning" aria-label="Needs action" />}
+                  {c.status === "good" ? <CheckCircle2 size={17} className="mt-0.5 shrink-0 text-good" aria-label="Done" /> : c.status === "todo" ? <CircleDashed size={17} className="mt-0.5 shrink-0 text-muted" aria-label="To do" /> : <AlertTriangle size={17} className="mt-0.5 shrink-0 text-warning" aria-label="Needs action" />}
                   <span className="min-w-0 text-[13px]">
-                    <span className="block font-semibold text-ink">{c.title}</span>
+                    <span className="flex flex-wrap items-center gap-2 font-semibold text-ink">
+                      {c.title}
+                      {c.status === "todo" && <span className="rounded-full border border-line-strong px-1.5 py-px text-[10.5px] font-medium tracking-wide text-muted uppercase">To do</span>}
+                    </span>
                     <span className="block break-words text-ink-2">{c.now}</span>
-                    {c.fix && <span className="mt-1 block break-words text-ink">{c.fix}</span>}
+                    {c.fix && <span className={`mt-1 block break-words ${c.status === "todo" ? "text-ink-2" : "text-ink"}`}>{c.fix}</span>}
                   </span>
                 </li>
               ))}
