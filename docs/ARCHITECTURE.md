@@ -705,6 +705,14 @@ The "All Asana sites" tab has two link columns:
   page groups names), and the link also sets the row's scope and every status, so the explorer
   shows exactly the row's "Open tasks".
 
+The **Priority sites** tab has the same two columns (9 Dec 2026, `prioritySiteLinks`), built from
+the open tasks of the priority site's matched Asana site on the boards its counts come from
+(Wind Analysis Pipeline and Wind – Quality Issues), only of the picked inspection type when one is
+set. The Asana link opens the explorer on those boards, that site, every section and status (and
+the picked type as named in Asana), so "N tasks" is what the explorer lists. It can be more than
+WTGs + QI, which count only WTGs being worked. A site with no matched Asana site (none, or several
+to pick from) or no open tasks shows "—".
+
 
 ### Advanced Dashboard (8 Dec 2026)
 

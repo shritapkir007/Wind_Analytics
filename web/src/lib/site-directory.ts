@@ -121,6 +121,52 @@ export function buildSiteDirectory(tasks: DirTask[], scope: DirScope = "work"): 
     .sort((x, y) => (x.customers[0] ?? "~").localeCompare(y.customers[0] ?? "~") || x.site.localeCompare(y.site));
 }
 
+/** An open pipeline / Quality Issues task, reduced to what a priority site's links need. */
+export interface LinkTask {
+  board: string;
+  site: string | null;
+  inspectionType?: string | null;
+  insightsUrl?: string | null;
+  createdOn?: string | null;
+}
+
+export interface PriorityLinks {
+  /** One Insights link per site inspection, most recent first (as on the All Asana sites tab). */
+  insights: string[];
+  /** Open tasks the explorer link lists. */
+  tasks: number;
+  /** The site's open tasks in the Asana explorer; null when no Asana site is matched. */
+  href: string | null;
+}
+
+/**
+ * Links for one priority site: its matched Asana site's open tasks on the Wind Analysis Pipeline
+ * and Wind – Quality Issues boards (the boards its counts come from), only of the picked
+ * inspection type when one is set. The explorer link lists those tasks in every section and status.
+ */
+export function prioritySiteLinks(asanaSite: string | null | undefined, type: string | null | undefined, tasks: LinkTask[]): PriorityLinks {
+  const key = asanaSite?.trim() ? norm(asanaSite) : "";
+  if (!key) return { insights: [], tasks: 0, href: null };
+  const want = type?.trim() ? norm(type) : null;
+  const mine = tasks.filter((t) => (t.board === "pipeline" || t.board === "qi") && t.site && norm(t.site) === key && (!want || norm(shortType(t.inspectionType ?? "")) === want));
+  const insights = new Map<string, string>();
+  for (const t of mine) {
+    const url = siteInsightsUrl(t.insightsUrl);
+    const on = t.createdOn ?? "";
+    if (url && !(insights.get(url)! > on)) insights.set(url, on);
+  }
+  const p = new URLSearchParams({ site: asanaSite!.trim(), raised: "include" });
+  p.append("board", "pipeline");
+  p.append("board", "qi");
+  // the explorer filters on the type as written in Asana ("Blade External", …)
+  if (want) for (const v of [...new Set(mine.map((t) => t.inspectionType?.trim() ?? "").filter(Boolean))].sort()) p.append("type", v);
+  return {
+    insights: [...insights].sort((x, y) => y[1].localeCompare(x[1]) || x[0].localeCompare(y[0])).map(([u]) => u),
+    tasks: mine.length,
+    href: `/asana?${p}`,
+  };
+}
+
 export const DIR_FILTER_KEYS = ["customer", "type", "team"] as const;
 export type DirFilterKey = (typeof DIR_FILTER_KEYS)[number];
 export type DirFilters = Partial<Record<DirFilterKey, string[]>> & { q?: string };

@@ -29,6 +29,21 @@ function href(f: DirFilters & { scope: DirScope }, change: Record<string, string
   return `/priority?${p}`;
 }
 
+/** A site's Insights links: "Open" for the most recent site inspection, then 2, 3, … for older ones. */
+export function InsightsLinks({ site, urls }: { site: string; urls: string[] }) {
+  if (urls.length === 0) return <span className="text-muted" title="No Core Insights Link on this site's tasks">—</span>;
+  return (
+    <span className="flex flex-nowrap items-center gap-x-2.5">
+      {urls.map((u, i) => (
+        <a key={u} href={u} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-accent hover:underline" aria-label={`Open ${site} in Insights${urls.length > 1 ? `, inspection ${i + 1} of ${urls.length}` : ""}`} title={urls.length > 1 ? `Inspection ${i + 1} of ${urls.length} (most recent first)` : "Site inspection in Insights"}>
+          {i === 0 ? "Open" : i + 1}
+          <ExternalLink size={12} aria-hidden />
+        </a>
+      ))}
+    </span>
+  );
+}
+
 /** The "All Asana sites" tab: every site with open Asana work, its customer(s) and inspection type(s), to copy. */
 export async function AsanaSitesTab({ sp }: { sp: SP }) {
   const f = readFilters(sp);
@@ -122,18 +137,7 @@ export async function AsanaSitesTab({ sp }: { sp: SP }) {
                   <td className={`${td} tnum text-right`}>{s.qi}</td>
                   <td className={`${td} tnum text-right font-medium`}>{s.tasks}</td>
                   <td className={`${td} whitespace-nowrap`}>
-                    {s.insights.length === 0 ? (
-                      <span className="text-muted" title="No Core Insights Link on this site's tasks">—</span>
-                    ) : (
-                      <span className="flex flex-nowrap items-center gap-x-2.5">
-                        {s.insights.map((u, i) => (
-                          <a key={u} href={u} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-accent hover:underline" aria-label={`Open ${s.site} in Insights${s.insights.length > 1 ? `, inspection ${i + 1} of ${s.insights.length}` : ""}`} title={s.insights.length > 1 ? `Inspection ${i + 1} of ${s.insights.length} (most recent first)` : "Site inspection in Insights"}>
-                            {i === 0 ? "Open" : i + 1}
-                            <ExternalLink size={12} aria-hidden />
-                          </a>
-                        ))}
-                      </span>
-                    )}
+                    <InsightsLinks site={s.site} urls={s.insights} />
                   </td>
                   <td className={`${td} whitespace-nowrap`}>
                     <Link href={siteExplorerHref(s.site, f.scope)} className="inline-flex items-center gap-1 font-medium text-accent hover:underline" aria-label={`${s.site}: open its ${s.tasks} Asana tasks`} title="The site's Asana tasks in the explorer, each with its own Asana and Insights link">

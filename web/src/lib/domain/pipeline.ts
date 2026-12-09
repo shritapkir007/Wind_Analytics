@@ -4,7 +4,7 @@ import { getDb, schema } from "../db";
 import { addDays } from "./dates";
 import { PIPELINE_TRACKERS, QUALITY_TRACKERS, isDone, type Tracker } from "../pipeline";
 import { distinctSites, siteCounts, type SiteCounts, type SiteTask } from "../priority";
-import { buildSiteDirectory, type DirScope, type DirSite } from "../site-directory";
+import { buildSiteDirectory, prioritySiteLinks, type DirScope, type DirSite, type PriorityLinks } from "../site-directory";
 
 export interface StageView {
   id: string;
@@ -110,13 +110,13 @@ export async function asanaReadStatus(today: string): Promise<{ lastRead: string
 }
 
 /** live.asanaRead: false until a sync has stored open Asana tasks (then nothing is "ready to close"). */
-export type PrioritySite = typeof schema.prioritySites.$inferSelect & { live: SiteCounts & { asanaRead: boolean } };
+export type PrioritySite = typeof schema.prioritySites.$inferSelect & { live: SiteCounts & { asanaRead: boolean }; links: PriorityLinks };
 
 /** Open Asana tasks (pipeline + Quality Issues boards) with a site, for the priority-site counts. */
 async function siteTasks() {
   const db = await getDb();
   return db
-    .select({ board: schema.asanaTasks.board, site: schema.asanaTasks.site, section: schema.asanaTasks.section, status: schema.asanaTasks.status, wtg: schema.asanaTasks.wtg, inspectionType: schema.asanaTasks.inspectionType })
+    .select({ board: schema.asanaTasks.board, site: schema.asanaTasks.site, section: schema.asanaTasks.section, status: schema.asanaTasks.status, wtg: schema.asanaTasks.wtg, inspectionType: schema.asanaTasks.inspectionType, insightsUrl: schema.asanaTasks.insightsUrl, createdOn: schema.asanaTasks.createdOn })
     .from(schema.asanaTasks)
     .where(inArray(schema.asanaTasks.board, ["pipeline", "qi"]));
 }
@@ -147,6 +147,9 @@ export async function prioritySites(): Promise<PrioritySite[]> {
   const db = await getDb();
   const [list, tasks] = await Promise.all([db.select().from(schema.prioritySites).orderBy(asc(schema.prioritySites.sortOrder), desc(schema.prioritySites.updatedAt)), siteTasks()]);
   const sites = distinctSites(tasks);
-  const rows = list.map((r) => ({ ...r, live: liveCounts(r, tasks, sites) }));
+  const rows = list.map((r) => {
+    const live = liveCounts(r, tasks, sites);
+    return { ...r, live, links: prioritySiteLinks(live.asanaSite, r.inspectionType, tasks) };
+  });
   return rows.sort((a, b) => Number(isDone(a.status)) - Number(isDone(b.status)) || (a.etd ?? "9999").localeCompare(b.etd ?? "9999") || a.sortOrder - b.sortOrder);
 }
