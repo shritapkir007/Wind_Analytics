@@ -211,6 +211,7 @@ test("dashboard filter bar drives every card and quick links keep the filters", 
   await expect(page.getByRole("link", { name: "Attendance & leave" })).toHaveAttribute("href", /preset=last_week.*section=Wind\+Team|section=Wind\+Team.*preset=last_week/);
   await expect(page.getByText("Productivity · Wind Team")).toBeVisible();
   await page.getByRole("link", { name: "Asana explorer" }).first().click();
-  await expect(page).toHaveURL(/\/asana/);
-  await expect(page.getByRole("heading", { name: "Asana explorer" })).toBeVisible();
+  // next dev compiles /asana on first visit, which can take well over 5s mid-suite.
+  await expect(page).toHaveURL(/\/asana/, { timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Asana explorer" })).toBeVisible({ timeout: 30_000 });
 });
