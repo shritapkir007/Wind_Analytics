@@ -13,6 +13,8 @@ export interface SiteTask {
   status?: string | null;
   wtg?: string | null;
   inspectionType?: string | null;
+  /** Asana "Client" (e.g. "Envision India"). */
+  client?: string | null;
 }
 
 export type SiteMatch =
@@ -32,6 +34,8 @@ export interface SiteCounts {
   match: SiteMatch;
   /** The Asana sites that fit the name (for "ambiguous"). */
   candidates: string[];
+  /** Asana sites that fit the name but whose tasks are all another customer's (not counted). */
+  otherCustomer?: string[];
   /** Prescreen / Analysis / FQC count only WTGs being worked: not those with a quality issue. */
   prescreen: number;
   analysis: number;
@@ -51,7 +55,26 @@ const TYPE_ORDER: readonly string[] = INSPECTION_TYPES;
 export const shortType = (t: string) => t.trim().replace(/^blade\s+/i, "").replace(/^zdt$/i, "ZDT");
 
 /** Which Asana site a priority site is. */
-export function matchSite(name: string, picked: string | null | undefined, sites: string[]): { site: string | null; match: SiteMatch; candidates: string[] } {
+/**
+ * Whether a priority site's customer ("GE", "Envision") can be an Asana client ("GE Vernova",
+ * "Envision India"): the same first word, or one name starting with the other. Unknown on either
+ * side fits.
+ */
+export function sameCustomer(customer: string | null | undefined, client: string | null | undefined): boolean {
+  const a = norm(customer ?? "");
+  const b = norm(client ?? "");
+  if (!a || !b) return true;
+  const first = (v: string) => v.trim().toLowerCase().split(/[^a-z0-9]+/).find(Boolean) ?? "";
+  return first(customer!) === first(client!) || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a)));
+}
+
+/**
+ * The Asana site for a priority site. A lead's pick wins, then the same name; else the one Asana
+ * site whose name contains the site name or is contained in it. `fitsCustomer` (when given) drops
+ * name-only candidates that are another customer's site: "Torrent Gujurat" (GE) is not Envision's
+ * "Torrent" (9 Dec 2026).
+ */
+export function matchSite(name: string, picked: string | null | undefined, sites: string[], fitsCustomer?: (site: string) => boolean): { site: string | null; match: SiteMatch; candidates: string[]; otherCustomer?: string[] } {
   if (picked?.trim()) return { site: picked.trim(), match: "set", candidates: [] };
   const n = norm(name);
   if (!n) return { site: null, match: "none", candidates: [] };
@@ -59,18 +82,28 @@ export function matchSite(name: string, picked: string | null | undefined, sites
   if (exact) return { site: exact, match: "exact", candidates: [] };
   // "Cleanmax Babra- P-8003" is the Asana site "Envision- Cleanmax Babra- P-8003"; very short
   // Asana names ("BBWF1") only count when the whole name is that short too.
-  const fits = sites.filter((s) => {
+  const byName = sites.filter((s) => {
     const k = norm(s);
     return k.length >= 4 && (k.includes(n) || (n.includes(k) && k.length >= Math.min(6, n.length)));
   });
-  if (fits.length === 1) return { site: fits[0], match: "name", candidates: [] };
-  if (fits.length > 1) return { site: null, match: "ambiguous", candidates: fits.sort() };
-  return { site: null, match: "none", candidates: [] };
+  const fits = fitsCustomer ? byName.filter(fitsCustomer) : byName;
+  const other = byName.filter((s) => !fits.includes(s)).sort();
+  const otherCustomer = other.length ? other : undefined;
+  if (fits.length === 1) return { site: fits[0], match: "name", candidates: [], otherCustomer };
+  if (fits.length > 1) return { site: null, match: "ambiguous", candidates: fits.sort(), otherCustomer };
+  return { site: null, match: "none", candidates: [], otherCustomer };
 }
 
 /** Live counts for one priority site; with `type` ("External", …) only tasks of that inspection type count. */
-export function siteCounts(name: string, picked: string | null | undefined, tasks: SiteTask[], sites = distinctSites(tasks), type?: string | null): SiteCounts {
-  const m = matchSite(name, picked, sites);
+export function siteCounts(name: string, picked: string | null | undefined, tasks: SiteTask[], sites = distinctSites(tasks), type?: string | null, customer?: string | null): SiteCounts {
+  // a name-only match must be a site of this customer: some task's client fits, or none has one
+  const fitsCustomer = customer?.trim()
+    ? (site: string) => {
+        const clients = tasks.filter((t) => t.site && norm(t.site) === norm(site) && t.client?.trim()).map((t) => t.client!);
+        return clients.length === 0 || clients.some((c) => sameCustomer(customer, c));
+      }
+    : undefined;
+  const m = matchSite(name, picked, sites, fitsCustomer);
   const key = m.site ? norm(m.site) : null;
   const want = type?.trim() ? norm(type) : null;
   const mine = key ? tasks.filter((t) => t.site && norm(t.site) === key && (!want || norm(shortType(t.inspectionType ?? "")) === want)) : [];
@@ -86,6 +119,7 @@ export function siteCounts(name: string, picked: string | null | undefined, task
     asanaSite: m.site,
     match: m.match,
     candidates: m.candidates,
+    otherCustomer: m.otherCustomer,
     prescreen,
     analysis,
     fqc,

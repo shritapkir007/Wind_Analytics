@@ -116,7 +116,7 @@ export type PrioritySite = typeof schema.prioritySites.$inferSelect & { live: Si
 async function siteTasks() {
   const db = await getDb();
   return db
-    .select({ board: schema.asanaTasks.board, site: schema.asanaTasks.site, section: schema.asanaTasks.section, status: schema.asanaTasks.status, wtg: schema.asanaTasks.wtg, inspectionType: schema.asanaTasks.inspectionType, insightsUrl: schema.asanaTasks.insightsUrl, createdOn: schema.asanaTasks.createdOn })
+    .select({ board: schema.asanaTasks.board, site: schema.asanaTasks.site, section: schema.asanaTasks.section, status: schema.asanaTasks.status, wtg: schema.asanaTasks.wtg, inspectionType: schema.asanaTasks.inspectionType, client: schema.asanaTasks.client, insightsUrl: schema.asanaTasks.insightsUrl, createdOn: schema.asanaTasks.createdOn })
     .from(schema.asanaTasks)
     .where(inArray(schema.asanaTasks.board, ["pipeline", "qi"]));
 }
@@ -132,7 +132,7 @@ export async function siteDirectory(scope: DirScope): Promise<{ rows: DirSite[];
 }
 
 function liveCounts(r: typeof schema.prioritySites.$inferSelect, tasks: SiteTask[], sites: string[]): PrioritySite["live"] {
-  const c = siteCounts(r.site, r.asanaSite, tasks, sites, r.inspectionType);
+  const c = siteCounts(r.site, r.asanaSite, tasks, sites, r.inspectionType, r.customer);
   // a picked inspection type is what the site is about, even before Asana has tasks of it
   return { ...c, types: r.inspectionType ? [r.inspectionType] : c.types, asanaRead: tasks.length > 0 };
 }

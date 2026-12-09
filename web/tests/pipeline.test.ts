@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PIPELINE_TRACKERS, QUALITY_TRACKERS, TRACKERS } from "@/lib/pipeline";
-import { filterSites, matchSite, readyToClose, siteCounts, siteOptions, type SiteTask } from "@/lib/priority";
+import { filterSites, matchSite, readyToClose, sameCustomer, siteCounts, siteOptions, type SiteTask } from "@/lib/priority";
 
 describe("trackers", () => {
   it("splits the pipeline cards from the quality & audit panels", () => {
@@ -135,5 +135,34 @@ describe("priority sites: filters", () => {
     ]);
     // the field's own filter does not narrow its options
     expect(siteOptions(rows, { customer: ["vestas"] }, "customer", today, done).map((o) => [o.label, o.n])).toEqual([["GE", 2], ["Vestas", 2]]);
+  });
+});
+
+describe("priority sites: another customer's site is not matched by name", () => {
+  const task = (site: string, client: string | null, section = "FQC"): SiteTask => ({ board: "pipeline", site, section, status: "Not Started", client });
+  const tasks = [task("Torrent", "Envision India"), task("Torrent", "Envision India"), task("Torrent", "Envision India", "Analysis")];
+
+  it("keeps a customer's own site and drops a name-only match of another customer (9 Dec 2026)", () => {
+    expect(siteCounts("Torrent", null, tasks, undefined, null, "Envision")).toMatchObject({ asanaSite: "Torrent", match: "exact", wtgs: 3 });
+    expect(siteCounts("Torrent Gujurat", null, tasks, undefined, null, "GE")).toMatchObject({ asanaSite: null, match: "none", wtgs: 0, otherCustomer: ["Torrent"] });
+    expect(siteCounts("Torrent Gujurat", null, tasks, undefined, null, "Envision")).toMatchObject({ asanaSite: "Torrent", match: "name", wtgs: 3 });
+  });
+
+  it("still matches by name when the customer or the clients are unknown, and a lead's pick always wins", () => {
+    expect(siteCounts("Torrent Gujurat", null, tasks)).toMatchObject({ asanaSite: "Torrent", wtgs: 3 });
+    expect(siteCounts("Torrent Gujurat", null, [task("Torrent", null)], undefined, null, "GE")).toMatchObject({ asanaSite: "Torrent", wtgs: 1 });
+    expect(siteCounts("Torrent Gujurat", "Torrent", tasks, undefined, null, "GE")).toMatchObject({ asanaSite: "Torrent", match: "set", wtgs: 3 });
+  });
+
+  it("an exact name is the site whatever the customer", () => {
+    expect(siteCounts("Torrent", null, tasks, undefined, null, "GE")).toMatchObject({ asanaSite: "Torrent", match: "exact" });
+  });
+
+  it("compares customers by their first word or prefix", () => {
+    expect(sameCustomer("Envision", "Envision India")).toBe(true);
+    expect(sameCustomer("GE", "GE Vernova")).toBe(true);
+    expect(sameCustomer("GE", "Envision India")).toBe(false);
+    expect(sameCustomer("Vestas", "Vestas Wind Systems")).toBe(true);
+    expect(sameCustomer("", "Envision India")).toBe(true);
   });
 });
