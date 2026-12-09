@@ -592,6 +592,17 @@ export async function switchToSheetsMode(confirmText: string): Promise<Result> {
 // Kept in the app in every data mode (decision 4 Dec): the Inventory sheet's Priority tab is gone,
 // and the WTG counts come from Asana, so only the list itself is typed in.
 
+/**
+ * Priority sites are not in the cached dataset and raise no alerts, so a change needs neither a
+ * data-version bump (which makes the next page reload every table) nor an alert refresh: only the
+ * pages that show the list. Revalidating the current page also sends it back with the action's
+ * response, so the client does not refresh it again.
+ */
+function prioritySitesChanged() {
+  revalidatePath("/priority");
+  revalidatePath("/dashboard");
+}
+
 const PriorityInput = z.object({
   id: z.string().optional(),
   site: z.string().trim().min(2, "Enter the site name").max(120),
@@ -639,7 +650,7 @@ export async function savePrioritySite(input: z.input<typeof PriorityInput>): Pr
     const { id: _i, ...set } = row;
     await db.insert(schema.prioritySites).values({ ...row, sortOrder: 0 }).onConflictDoUpdate({ target: schema.prioritySites.id, set });
     await audit(user.email, "priority", id, v.id ? "updated" : "created", row);
-    await done(["/priority", "/dashboard"]);
+    prioritySitesChanged();
     return { ok: true, message: `${v.site} saved` };
   } catch (e) {
     return fail(e);
@@ -658,7 +669,7 @@ export async function completePrioritySite(id: string): Promise<Result> {
       .returning({ site: schema.prioritySites.site });
     if (!row) return { ok: false, message: "Site not found" };
     await audit(user.email, "priority", id, "completed", { status: "Complete" });
-    await done(["/priority", "/dashboard"]);
+    prioritySitesChanged();
     return { ok: true, message: `${row.site} marked complete` };
   } catch (e) {
     return fail(e);
@@ -671,7 +682,7 @@ export async function deletePrioritySite(id: string): Promise<Result> {
     const db = await getDb();
     await db.delete(schema.prioritySites).where(eq(schema.prioritySites.id, id));
     await audit(user.email, "priority", id, "deleted");
-    await done(["/priority", "/dashboard"]);
+    prioritySitesChanged();
     return { ok: true, message: "Site removed" };
   } catch (e) {
     return fail(e);

@@ -131,11 +131,6 @@ export async function siteDirectory(scope: DirScope): Promise<{ rows: DirSite[];
   return { rows: buildSiteDirectory(tasks, scope), syncedAt };
 }
 
-/** Site names on open Asana tasks (offered when a lead picks the Asana site). */
-export async function asanaSites(): Promise<string[]> {
-  return distinctSites(await siteTasks());
-}
-
 function liveCounts(r: typeof schema.prioritySites.$inferSelect, tasks: SiteTask[], sites: string[]): PrioritySite["live"] {
   const c = siteCounts(r.site, r.asanaSite, tasks, sites, r.inspectionType);
   // a picked inspection type is what the site is about, even before Asana has tasks of it
@@ -144,6 +139,11 @@ function liveCounts(r: typeof schema.prioritySites.$inferSelect, tasks: SiteTask
 
 /** Priority sites, open ones first (then by ETD), each with its live Asana counts. */
 export async function prioritySites(): Promise<PrioritySite[]> {
+  return (await prioritySitesWithNames()).sites;
+}
+
+/** Priority sites and the Asana site names (for the lead's picker), from one read of the tasks. */
+export async function prioritySitesWithNames(): Promise<{ sites: PrioritySite[]; names: string[] }> {
   const db = await getDb();
   const [list, tasks] = await Promise.all([db.select().from(schema.prioritySites).orderBy(asc(schema.prioritySites.sortOrder), desc(schema.prioritySites.updatedAt)), siteTasks()]);
   const sites = distinctSites(tasks);
@@ -151,5 +151,6 @@ export async function prioritySites(): Promise<PrioritySite[]> {
     const live = liveCounts(r, tasks, sites);
     return { ...r, live, links: prioritySiteLinks(live.asanaSite, r.inspectionType, tasks) };
   });
-  return rows.sort((a, b) => Number(isDone(a.status)) - Number(isDone(b.status)) || (a.etd ?? "9999").localeCompare(b.etd ?? "9999") || a.sortOrder - b.sortOrder);
+  const sorted = rows.sort((a, b) => Number(isDone(a.status)) - Number(isDone(b.status)) || (a.etd ?? "9999").localeCompare(b.etd ?? "9999") || a.sortOrder - b.sortOrder);
+  return { sites: sorted, names: sites };
 }

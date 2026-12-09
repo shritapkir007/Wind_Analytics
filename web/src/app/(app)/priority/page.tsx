@@ -2,7 +2,7 @@ import Link from "next/link";
 import { can, currentUser } from "@/auth";
 import { todayIST } from "@/lib/config";
 import { addDays, fmtDate } from "@/lib/domain/dates";
-import { asanaSites, prioritySites, type PrioritySite } from "@/lib/domain/pipeline";
+import { prioritySitesWithNames, type PrioritySite } from "@/lib/domain/pipeline";
 import { PRIORITY_STATUSES, isDone } from "@/lib/pipeline";
 import { SITE_FILTER_KEYS, filterSites, readyToClose, siteOptions, type SiteFilterKey, type SiteFilters } from "@/lib/priority";
 import type { SP } from "@/lib/view";
@@ -73,7 +73,7 @@ export default async function Priority({ searchParams }: { searchParams: Promise
   const user = await currentUser();
   const edit = can(user, "lead");
   const today = todayIST();
-  const [sites, names] = await Promise.all([prioritySites(), edit ? asanaSites() : Promise.resolve([])]);
+  const { sites, names } = await prioritySitesWithNames();
   const editing = edit && typeof sp.edit === "string" ? sites.find((s) => s.id === sp.edit) : undefined;
   const open = sites.filter((s) => !isDone(s.status));
   const f = readFilters(sp);
