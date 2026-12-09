@@ -73,6 +73,28 @@ export function presetRange(p: Preset, today: string, custom?: { from?: string; 
 }
 
 /** The equal-length period immediately before [from, to]. */
+/** The same day `n` months earlier (or later), on the month's last day when it is shorter (31 Mar − 1 → 28/29 Feb). */
+export function addMonths(iso: string, n: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const first = new Date(Date.UTC(y, m - 1 + n, 1));
+  const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  first.setUTCDate(Math.min(d, last));
+  return first.toISOString().slice(0, 10);
+}
+
+/**
+ * The comparison for a range (decision 9 Dec 2026): the same dates last month (1–9 Dec → 1–9 Nov).
+ * A range ending on its month's last day ends on that month's last day too (1–31 Dec → 1–30 Nov),
+ * so a full month compares with the full month before. A range longer than a month moves back by
+ * the months it covers (Sep–Nov → Jun–Aug), so the two never overlap.
+ */
+export function samePeriodLastMonth(from: string, to: string): { from: string; to: string } {
+  const months = diffDays(from, to) < 31 ? 1 : (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
+  const end = to === monthEnd(to) ? monthEnd(addMonths(monthStart(to), -months)) : addMonths(to, -months);
+  return { from: addMonths(from, -months), to: end };
+}
+
+/** The equal-length period just before (kept for reference; comparisons use samePeriodLastMonth). */
 export function previousPeriod(from: string, to: string): { from: string; to: string } {
   const len = diffDays(from, to) + 1;
   return { from: addDays(from, -len), to: addDays(from, -1) };

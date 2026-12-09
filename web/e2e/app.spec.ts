@@ -86,14 +86,14 @@ test("exports", async ({ request }) => {
   }
   const j = await (await request.get(`/api/export?kind=monthly&date=2026-10-10&format=json`)).json();
   expect(j.tables.length).toBeGreaterThan(4);
-  expect(j.prev).toEqual({ from: "2026-08-31", to: "2026-09-30" });
+  expect(j.prev).toEqual({ from: "2026-09-01", to: "2026-09-30" }); // the same dates last month
   for (const i of j.insights) expect(["critical", "warning", "info", "good"]).toContain(i.tone);
 });
 
 test("reports: chapters, findings, comparison and period stepping", async ({ page }) => {
   await page.goto("/reports?kind=weekly&date=2026-11-18");
   await expect(page.getByRole("heading", { name: /Weekly operations report · 16 Nov – 22 Nov 2026/ })).toBeVisible();
-  await expect(page.locator("section[aria-labelledby=report-title]").getByText(/compared with 9 Nov – 15 Nov 2026/)).toBeVisible();
+  await expect(page.locator("section[aria-labelledby=report-title]").getByText(/compared with 16 Oct – 22 Oct 2026/)).toBeVisible();
   const contents = page.getByRole("navigation", { name: "Report contents" });
   for (const s of ["Summary", "Key findings", "Output & productivity", "Tasks"]) await expect(contents.getByRole("link", { name: s })).toBeVisible();
   // no Asana in this setup: the Asana chapter is left out and a finding says why

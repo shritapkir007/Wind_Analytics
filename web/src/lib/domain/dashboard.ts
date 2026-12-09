@@ -25,6 +25,8 @@ export interface AttentionInputs {
   /** Open priority sites with an ETD: overdue (before today) and due within two days. */
   sitesLate: number;
   sitesSoon: number;
+  /** Open priority sites whose finish forecast misses the ETD, or with nothing finished lately. */
+  sitesAtRisk?: number;
   criticalAlerts: number;
   /** Leave / overtime waiting for this user (in-app entry), or null when not shown. */
   approvals: number | null;
@@ -52,6 +54,7 @@ export function attentionItems(x: AttentionInputs): AttentionItem[] {
       detail: [...x.waiting].sort((a, b) => b.n - a.n || a.key.localeCompare(b.key)).slice(0, 3).map((w) => `${w.key} ${w.n}`).join(" · "),
       href: "/asana?raised=only&inwork=1",
     });
+  if (x.sitesAtRisk) out.push({ id: "sites-risk", tone: "warning", count: x.sitesAtRisk, label: x.sitesAtRisk === 1 ? "Priority site at risk" : "Priority sites at risk", detail: "won't make the ETD at the current pace", href: "/priority?etd=risk" });
   if (x.sitesSoon > 0) out.push({ id: "sites-soon", tone: "warning", count: x.sitesSoon, label: x.sitesSoon === 1 ? "Priority site due soon" : "Priority sites due soon", detail: "ETD within 2 days", href: "/priority" });
   if (x.approvals) out.push({ id: "approvals", tone: "warning", count: x.approvals, label: x.approvals === 1 ? "Approval waiting" : "Approvals waiting", detail: "leave and overtime", href: "/approvals" });
   if (x.notLogged && x.notLogged.n > 0)

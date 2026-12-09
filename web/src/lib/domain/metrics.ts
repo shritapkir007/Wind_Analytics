@@ -3,7 +3,7 @@
 import type { CalendarDay, DeliveryDay, Employee, LeaveRequest, OutputSubmission, OvertimeEntry, Stream, TargetRow } from "../types";
 import { upperEnd } from "../targets";
 import { PROCESSES, processFor, resolveTarget, type Family, type ProcessDef, type ResolvedTarget } from "../processes";
-import { addDays, eachDay, monthStart, previousPeriod, weekStart } from "./dates";
+import { addDays, eachDay, monthStart, samePeriodLastMonth, weekStart } from "./dates";
 import { inTeamScope } from "../teams";
 
 export interface Task {
@@ -650,5 +650,5 @@ export function comparisonPeriod(ds: Dataset, f: { from: string; to: string }) {
     const d = previousWorkingDay(ds, f.from);
     return { from: d, to: d };
   }
-  return previousPeriod(f.from, f.to);
+  return samePeriodLastMonth(f.from, f.to);
 }

@@ -303,9 +303,14 @@ maintained) differ from these and are **not** used.
 Statuses: Not Started, In Progress, Pending, Under Review, On Hold, Completed. **Overdue** is
 computed (due_on < today and status ≠ Completed), never stored. Workload = open tasks per assignee.
 
-### 6.7 Change vs previous period
+### 6.7 Change vs the same dates last month
 
-Every KPI card compares with the previous equal-length period and shows Δ and Δ %. A single day
+Every KPI card compares with **the same dates last month** (decision 9 Dec 2026, was the
+equal-length period just before) and shows Δ and Δ %, labelled with the dates ("vs 1 – 9 Nov").
+`samePeriodLastMonth` in `dates.ts`: 1–9 Dec → 1–9 Nov; a range ending on its month's last day
+ends on the last day of the earlier month (1–31 Dec → 1–30 Nov, 1–31 Mar → 1–28 Feb); a day
+the earlier month lacks becomes its last day (29–30 Mar → 28 Feb); a range longer than a month
+moves back by the months it covers (Sep–Nov → Jun–Aug), so the two never overlap. A single day
 compares with the **previous working day** (a day on which at least half the active roster was
 scheduled, so Saturdays with a few people working are skipped). Daily / weekly / monthly output
 windows end at the latest working day that most present people have logged (people log at the
@@ -667,8 +672,8 @@ so the app reads Asana directly for everything that sheet held.
 The Reports page and its exports are built by one function, `buildFullReport`
 (`web/src/lib/domain/report-full.ts`), so the page and the Excel / CSV / PDF files always agree.
 
-- **Comparison.** Every report is compared with the previous period of the same length (daily:
-  the day before; weekly: the week before; monthly / custom: the same number of days before).
+- **Comparison.** Daily reports compare with the day before; weekly, monthly and custom ones with
+  the same dates last month (§6.7, decision 9 Dec 2026).
   Counts show the percent change and the difference; percentages (attendance, productivity,
   target vs actual) show the change in points.
 - **Chapters.** Tables and charts are grouped into People & attendance, Output & productivity,
@@ -737,7 +742,7 @@ to pick from) or no open tasks shows "—".
   The Asana counts use the explorer's own filter (`exploreRows`), so the link shows the same
   number. With nothing to show it says "All clear".
 - **Comparison chips** on the hero stats. Present, on leave, absent and the output day compare
-  with the previous working day; productivity compares with the previous period
+  with the previous working day; productivity compares with the same dates last month
   (`comparisonPeriod`), in percentage points. Green = better, red = worse; hovering gives the
   exact change. No chip when both values are 0.
 - **Trends**:
@@ -756,6 +761,29 @@ The task table has separate **Site** (Asana "Site Name"), **WTG ID** and **Seria
 Asana keeps the WTG as one field, "WTG ID#" = `<WTG ID> - <serial>` (e.g. `F-07 - 342206300`),
 which `splitWtg` splits. A value without " - " is all WTG ID, and an empty half shows "—". The
 CSV download has the same columns.
+
+### Priority sites: "will we make it?" (9 Dec 2026)
+
+Each open priority site gets an estimated finish, compared with its ETD (`lib/forecast.ts`, pure
+and tested):
+- **Finishes are recorded by the sync** (`asana_done`, migration 0010). Before the open tasks are
+  replaced, pipeline tasks that were open at the last sync and are gone now (moved to Complete,
+  which is not read) are recorded as finished that day, unless the same site + WTG is now open on
+  Quality Issues (sent back, not done). Both boards must have been read; if over half of a large
+  pipeline (50+ tasks) vanishes at once it is treated as a partial read and nothing is recorded.
+  `settings.asanaDoneSince` is the first day this ran: history starts with the deploy.
+- **Pace** = the site's own finishes over the last 14 days (or the days since tracking started),
+  matched like the counts (same Asana site ignoring case and punctuation, the picked inspection
+  type). **Estimated finish** = today + WTGs still to do (being worked + QI) ÷ pace.
+- **States** under the ETD on the Sites table: *on track* (green), *N days after ETD* (red, "at
+  risk"), *No WTG finished in N days* (amber, "stalled"), *Measuring pace* for the first 3 days,
+  nothing for sites with no or several Asana matches. Paces under one a day show per week.
+- **At risk** = estimate after the ETD, or stalled with an ETD still ahead (`atRisk`; overdue
+  sites stay under Overdue). ETD filter "At risk (forecast)", a quick "At risk (n)" chip, a
+  "Priority sites at risk" box in the dashboard's Needs attention, and "est. <date>" on the
+  dashboard's Priority sites card.
+- A guide, not a promise: it assumes the recent pace continues and that tasks leave the pipeline
+  only when finished.
 
 ### Page access (9 Dec 2026)
 

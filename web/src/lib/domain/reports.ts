@@ -16,7 +16,7 @@ import {
   type Filter,
 } from "./metrics";
 import { inTeamScope, teamLabel, teamOf, teamTree } from "../teams";
-import { addDays, eachDay, fmtDate, fmtRange, monthEnd, monthStart, previousPeriod, weekStart } from "./dates";
+import { addDays, eachDay, fmtDate, fmtRange, monthEnd, monthStart, samePeriodLastMonth, weekStart } from "./dates";
 
 export type ReportKind = "daily" | "weekly" | "monthly" | "custom";
 
@@ -42,7 +42,7 @@ export interface ReportKpi {
   label: string;
   value: string;
   note?: string;
-  /** Change against the previous period of the same length. */
+  /** Change against the comparison period (daily: the day before; else the same dates last month). */
   delta?: { pct: number | null; abs: number | null; upIsGood?: boolean; label: string; suffix?: string };
   tone?: "default" | "warning" | "critical" | "good";
 }
@@ -98,7 +98,7 @@ export function reportRange(kind: ReportKind, anchor: string, custom?: { from: s
 
 export function buildReport(ds: Dataset, kind: ReportKind, range: { from: string; to: string }, scope: Pick<Filter, "section" | "employee">): Report {
   const f: Filter = { ...range, ...scope };
-  const prev = kind === "daily" ? { from: addDays(range.from, -1), to: addDays(range.to, -1) } : previousPeriod(range.from, range.to);
+  const prev = kind === "daily" ? { from: addDays(range.from, -1), to: addDays(range.to, -1) } : samePeriodLastMonth(range.from, range.to);
   const pf: Filter = { ...prev, ...scope };
   const scopeLabel = scope.employee ? ds.emp.get(scope.employee)?.name ?? scope.employee : scope.section ?? "All teams";
   const label = kind === "daily" ? "Daily" : kind === "weekly" ? "Weekly" : kind === "monthly" ? "Monthly" : "Custom";
@@ -303,7 +303,7 @@ export function buildReport(ds: Dataset, kind: ReportKind, range: { from: string
     rep.charts.push({
       id: "processes",
       title: "Output by process",
-      subtitle: `top ${topProc.length} · this period vs ${kind === "daily" ? fmtDate(prev.from) : "the previous one"}`,
+      subtitle: `top ${topProc.length} · this period vs ${kind === "daily" ? fmtDate(prev.from) : fmtRange(prev.from, prev.to)}`,
       type: "column",
       categories: topProc.map(([k]) => ds.processes.get(k)!.label),
       series: [

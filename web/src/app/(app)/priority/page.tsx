@@ -4,7 +4,7 @@ import { todayIST } from "@/lib/config";
 import { addDays, fmtDate } from "@/lib/domain/dates";
 import { prioritySitesWithNames, type PrioritySite } from "@/lib/domain/pipeline";
 import { PRIORITY_STATUSES, isDone } from "@/lib/pipeline";
-import { SITE_FILTER_KEYS, filterSites, readyToClose, siteOptions, type SiteFilterKey, type SiteFilters } from "@/lib/priority";
+import { SITE_FILTER_KEYS, atRisk, filterSites, readyToClose, siteOptions, type SiteFilterKey, type SiteFilters } from "@/lib/priority";
 import type { SP } from "@/lib/view";
 import { Badge, Card, CardBody, CardHeader, PageHeader, Table, td, th } from "@/components/ui";
 import { DeletePrioritySite, MarkSiteComplete, PrioritySiteForm } from "@/components/entry/forms";
@@ -27,8 +27,10 @@ function matchNote(s: PrioritySite) {
 }
 
 const LABEL: Record<SiteFilterKey, string> = { status: "Status", customer: "Customer", type: "Inspection type", by: "Requested by", sla: "SLA" };
-const ETD = { overdue: "Overdue", soon: "Due in 2 days", none: "No ETD" } as const;
+const ETD = { overdue: "Overdue", soon: "Due in 2 days", risk: "At risk (forecast)", none: "No ETD" } as const;
 const ASANA = { wtgs: "Has WTGs in Asana", none: "No open WTGs", pick: "Asana site to pick", close: "Ready to close" } as const;
+const FORECAST_TONE: Record<string, string> = { at_risk: "font-medium text-critical", stalled: "font-medium text-warning", late: "text-critical", on_track: "text-good", no_etd: "text-ink-2", done: "text-muted", measuring: "text-muted", unknown: "text-muted" };
+const FORECAST_HELP = "Estimated finish: WTGs still to do (being worked + quality issues) ÷ the WTGs this site finished per day over the last 14 days (left the pipeline for Complete, not to Quality Issues). A guide, not a promise.";
 const box = "h-9 w-full rounded-lg border border-line-strong bg-surface px-2 text-[13px] text-ink";
 
 function readFilters(sp: SP): SiteFilters {
@@ -153,6 +155,11 @@ export default async function Priority({ searchParams }: { searchParams: Promise
                     Ready to close ({sites.filter((x) => readyToClose(x, isDone)).length})
                   </Link>
                 )}
+                {open.some((x) => atRisk(x)) && (
+                  <Link href={href({ etd: "risk" })} className="rounded-full border border-warning/60 px-2 py-0.5 text-ink hover:bg-warning-soft">
+                    At risk ({open.filter((x) => atRisk(x)).length})
+                  </Link>
+                )}
                 <Link href={href({ etd: "overdue" })} className="rounded-full border border-critical/50 px-2 py-0.5 text-ink hover:bg-critical-soft">Overdue</Link>
                 <Link href={href({ status: siteOptions(sites, {}, "status", today, isDone).filter((o) => !isDone(o.label)).map((o) => o.value) })} className="rounded-full border border-line-strong px-2 py-0.5 text-ink hover:bg-surface-2">Open only</Link>
               </span>
@@ -205,6 +212,11 @@ export default async function Priority({ searchParams }: { searchParams: Promise
                     <td className={td}>{s.sla || "—"}</td>
                     <td className={`${td} whitespace-nowrap`}>
                       <span className={late ? "font-medium text-critical" : soon ? "font-medium text-warning" : undefined}>{s.etd ? `${late ? "Overdue · " : ""}${fmtDate(s.etd, true)}` : "—"}</span>
+                      {s.forecast.text && (
+                        <span className={`mt-0.5 block text-[11.5px] ${FORECAST_TONE[s.forecast.state]}`} title={FORECAST_HELP}>
+                          {s.forecast.text}
+                        </span>
+                      )}
                     </td>
                     <td className={td}>
                       <Badge tone={isDone(s.status) ? "good" : /hold/i.test(s.status) ? "warning" : "neutral"}>{s.status || "—"}</Badge>
