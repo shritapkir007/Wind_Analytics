@@ -19,6 +19,7 @@ export const dynamic = "force-dynamic";
 function matchNote(s: PrioritySite) {
   const l = s.live;
   if (l.match === "ambiguous") return { tone: "warning" as const, text: `Several Asana sites fit: ${l.candidates.slice(0, 3).join(", ")}${l.candidates.length > 3 ? "…" : ""} — pick one` };
+  if (l.match === "none" && l.otherCustomer?.length) return { tone: "muted" as const, text: `No open WTGs in Asana for ${s.customer} (${l.otherCustomer.slice(0, 2).join(", ")} is another customer's; pick it in Edit if it is this site)` };
   if (l.match === "none") return { tone: "muted" as const, text: "No open WTGs in Asana" };
   if (l.asanaSite && l.asanaSite !== s.site) return { tone: "muted" as const, text: `Asana site: ${l.asanaSite}` };
   return null;

@@ -614,6 +614,12 @@ so the app reads Asana directly for everything that sheet held.
     only Asana site that contains the name or is contained in it ("Cleanmax Babra- P-8003" →
     "Envision- Cleanmax Babra- P-8003"). When several fit ("Santa Cruz" → II, III, IV), nothing
     is counted and the page asks a lead to pick one. When none fits, the site has no open WTGs.
+    A name-only match must also be the same customer (9 Dec 2026, `sameCustomer`: same first word
+    or one name a prefix of the other, e.g. "Envision" ~ "Envision India", "GE" ~ "GE Vernova"):
+    "Torrent Gujurat" (GE) used to take Envision's Asana site "Torrent" and showed its WTGs. An
+    Asana site whose tasks all have another client is dropped, and the row says so ("… is another
+    customer's; pick it in Edit if it is this site"). Unknown customer or client still matches by
+    name; an exact name or a lead's pick is always used.
   * **Filters** (decision 4 Dec, same pattern as the explorer, in the URL so views can be shared):
     multi-select Status, Customer, Inspection type, Requested by, SLA (spellings such as "In-progress" / "In progress"
     count as one value; "" and "--" are "(not set)"), ETD (overdue = past and not complete, due in 2
