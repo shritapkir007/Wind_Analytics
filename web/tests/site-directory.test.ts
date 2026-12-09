@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSiteDirectory, dirOptions, directoryTsv, filterDirectory, siteExplorerHref, siteInsightsUrl, type DirTask } from "@/lib/site-directory";
+import { buildSiteDirectory, dirOptions, directoryTsv, filterDirectory, siteExplorerHref, prioritySiteLinks, siteInsightsUrl, type DirTask } from "@/lib/site-directory";
 
 const t = (board: string, section: string, site: string | null, client: string | null, type: string | null, team: string | null = "Zeitview"): DirTask => ({ board, section, site, client, inspectionType: type, analysisTeam: team });
 const tasks = [
@@ -79,5 +79,35 @@ describe("All Asana sites", () => {
 
     expect(siteExplorerHref("Envision_  CleanMax Honavad", "work")).toBe("/asana?site=Envision_++CleanMax+Honavad&raised=include&inwork=1");
     expect(siteExplorerHref("Caddo", "all")).toBe("/asana?site=Caddo&raised=include&board=all");
+  });
+});
+
+describe("priority site links", () => {
+  const ins = (insp: string) => `https://insights.zeitview.com/inspections/DBML1/${insp}?assetInspectionId=x&oid=O1`;
+  const page = (insp: string) => `https://insights.zeitview.com/inspections/DBML1/${insp}/assets?view=list&tab=assets&assetClass=Wind&oid=O1`;
+  const tasks = [
+    { board: "pipeline", site: "Envision- Cleanmax Babra", inspectionType: "Blade External", insightsUrl: ins("OLD"), createdOn: "2026-10-01" },
+    { board: "pipeline", site: "envision -cleanmax babra", inspectionType: "Blade External", insightsUrl: ins("NEW"), createdOn: "2026-12-01" },
+    { board: "qi", site: "Envision- Cleanmax Babra", inspectionType: "Blade Internal", insightsUrl: ins("INT"), createdOn: "2026-11-01" },
+    { board: "critical", site: "Envision- Cleanmax Babra", inspectionType: "Blade External", insightsUrl: ins("CRIT"), createdOn: "2026-12-05" },
+    { board: "pipeline", site: "Ostro Kutch", inspectionType: "Blade External", insightsUrl: ins("OTHER"), createdOn: "2026-12-06" },
+  ];
+
+  it("lists the matched site's pipeline and QI tasks, newest inspection first, and links the explorer to them", () => {
+    const l = prioritySiteLinks("Envision- Cleanmax Babra", null, tasks);
+    expect(l.tasks).toBe(3);
+    expect(l.insights).toEqual([page("NEW"), page("INT"), page("OLD")]);
+    expect(l.href).toBe("/asana?site=Envision-+Cleanmax+Babra&raised=include&board=pipeline&board=qi");
+  });
+
+  it("keeps to the picked inspection type, filtering the explorer on the type as named in Asana", () => {
+    const l = prioritySiteLinks("Envision- Cleanmax Babra", "External", tasks);
+    expect(l.tasks).toBe(2);
+    expect(l.insights).toEqual([page("NEW"), page("OLD")]);
+    expect(l.href).toContain("&type=Blade+External");
+  });
+
+  it("has no links until an Asana site is matched", () => {
+    expect(prioritySiteLinks(null, null, tasks)).toEqual({ insights: [], tasks: 0, href: null });
   });
 });

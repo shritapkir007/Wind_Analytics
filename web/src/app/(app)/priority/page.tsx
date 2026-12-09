@@ -10,7 +10,8 @@ import { Badge, Card, CardBody, CardHeader, PageHeader, Table, td, th } from "@/
 import { DeletePrioritySite, MarkSiteComplete, PrioritySiteForm } from "@/components/entry/forms";
 import { AutoSubmitForm } from "@/components/auto-submit";
 import { MultiSelect } from "@/components/multi-select";
-import { AsanaSitesTab } from "./asana-sites";
+import { AsanaSitesTab, InsightsLinks } from "./asana-sites";
+import { ListFilter } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -160,7 +161,7 @@ export default async function Priority({ searchParams }: { searchParams: Promise
           <Table className="max-h-[70vh] overflow-y-auto">
             <thead>
               <tr>
-                {["Site", "Customer", "Inspection type", "Prescreen", "Analysis", "FQC", "QI", "WTGs", "Requested by", "SLA", "ETD", "Status", ...(edit ? [""] : [])].map((h, i) => (
+                {["Site", "Customer", "Inspection type", "Prescreen", "Analysis", "FQC", "QI", "WTGs", "Insights", "Asana", "Requested by", "SLA", "ETD", "Status", ...(edit ? [""] : [])].map((h, i) => (
                   <th key={i} className={`${th} ${i >= 3 && i <= 7 ? "text-right" : ""}`}>{h}</th>
                 ))}
               </tr>
@@ -172,7 +173,7 @@ export default async function Priority({ searchParams }: { searchParams: Promise
                 const soon = !isDone(s.status) && s.etd && !late && s.etd <= addDays(today, 2);
                 return (
                   <tr key={s.id} className={isDone(s.status) ? "opacity-60" : undefined}>
-                    <td className={`${td} font-medium`}>
+                    <td className={`${td} min-w-[11rem] font-medium`}>
                       {s.site}
                       {note && <span className={`block text-[11.5px] font-normal ${note.tone === "warning" ? "text-warning" : "text-muted"}`}>{note.text}</span>}
                       {s.comments && <span className="block text-[11.5px] font-normal text-ink-2">{s.comments}</span>}
@@ -184,6 +185,18 @@ export default async function Priority({ searchParams }: { searchParams: Promise
                     <td className={`${td} tnum text-right`}>{n(s.live.fqc, s.live.match)}</td>
                     <td className={`${td} tnum text-right`}>{n(s.live.qi, s.live.match)}</td>
                     <td className={`${td} tnum text-right font-medium`}>{n(s.live.wtgs, s.live.match)}</td>
+                    <td className={`${td} whitespace-nowrap`}>
+                      <InsightsLinks site={s.site} urls={s.links.insights} />
+                    </td>
+                    <td className={`${td} whitespace-nowrap`}>
+                      {s.links.href && s.links.tasks > 0 ? (
+                        <Link href={s.links.href} className="inline-flex items-center gap-1 font-medium text-accent hover:underline" aria-label={`${s.site}: open its ${s.links.tasks} Asana tasks`} title="The site's open tasks on the Wind Analysis Pipeline and Quality Issues boards, in the explorer, each with its own Asana and Insights link">
+                          <ListFilter size={12} aria-hidden /> {s.links.tasks} {s.links.tasks === 1 ? "task" : "tasks"}
+                        </Link>
+                      ) : (
+                        <span className="text-muted" title={s.live.match === "ambiguous" ? "Pick the Asana site first" : "No open tasks in Asana"}>—</span>
+                      )}
+                    </td>
                     <td className={td}>{s.requestedBy || "—"}</td>
                     <td className={td}>{s.sla || "—"}</td>
                     <td className={`${td} whitespace-nowrap`}>
@@ -207,7 +220,7 @@ export default async function Priority({ searchParams }: { searchParams: Promise
                   </tr>
                 );
               })}
-              {shown.length === 0 && <tr><td className={td} colSpan={13}>{sites.length === 0 ? "No priority sites yet." : "No sites match these filters."}</td></tr>}
+              {shown.length === 0 && <tr><td className={td} colSpan={15}>{sites.length === 0 ? "No priority sites yet." : "No sites match these filters."}</td></tr>}
             </tbody>
           </Table>
         </Card>
