@@ -36,6 +36,7 @@ export default async function Output({ searchParams }: { searchParams: Promise<S
   if (denied) return denied;
   const { ds, sp, v, filter, barProps } = await loadPage(searchParams);
   const cmp = comparisonPeriod(ds, filter);
+  const vsCmp = `vs ${fmtRange(cmp.from, cmp.to)}`;
   const out = outputSummary(ds, filter);
   const outPrev = outputSummary(ds, { ...filter, ...cmp });
   const totals = teamTotals(ds, filter);
@@ -83,12 +84,12 @@ export default async function Output({ searchParams }: { searchParams: Promise<S
 
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
         <KpiCard label="Entries logged" value={fmtNum(out.submissions)} sub={`${out.people} people`} delta={{ ...change(out.submissions, outPrev.submissions), label: `vs ${fmtRange(cmp.from, cmp.to)}` }} formula="Daily output entries (one per person per day). Quantities are shown per process below and are never added across processes." />
-        <KpiCard label="Target-days earned" value={fmtNum(out.targetDays, 1)} sub="Each process ÷ its own target" delta={{ ...change(out.targetDays, outPrev.targetDays), label: "vs previous period" }} formula="Σ quantity ÷ that process's target per day (upper end of its range in Settings), for processes counted in productivity." />
-        <KpiCard label="Team productivity" value={fmtPct(totals.productivityPct)} sub={`${fmtNum(totals.presentDays, 1)} present days`} delta={{ ...change(totals.productivityPct, totalsPrev.productivityPct), label: "vs previous period", suffix: " pts" }} tone={totals.productivityPct != null && totals.productivityPct < 80 ? "warning" : "default"} formula="Target-days earned ÷ present days (Calendar View)." />
+        <KpiCard label="Target-days earned" value={fmtNum(out.targetDays, 1)} sub="Each process ÷ its own target" delta={{ ...change(out.targetDays, outPrev.targetDays), label: vsCmp }} formula="Σ quantity ÷ that process's target per day (upper end of its range in Settings), for processes counted in productivity." />
+        <KpiCard label="Team productivity" value={fmtPct(totals.productivityPct)} sub={`${fmtNum(totals.presentDays, 1)} present days`} delta={{ ...change(totals.productivityPct, totalsPrev.productivityPct), label: vsCmp, suffix: " pts" }} tone={totals.productivityPct != null && totals.productivityPct < 80 ? "warning" : "default"} formula="Target-days earned ÷ present days (Calendar View)." />
         <KpiCard label="Target vs actual" value={fmtPct(totals.targetAchievementPct)} sub={`${fmtNum(totals.targetQtyActual)} of ${fmtNum(totals.targetQtyExpected)} expected`} href="#targets" />
-        <KpiCard label="Delivered" value={fmtNum(sum(del, "delivered"))} unit="WTG" sub="FQC output" delta={{ ...change(sum(del, "delivered"), sum(delPrev, "delivered")), label: "vs previous period" }} href="#deliveries" />
-        <KpiCard label="Uploaded" value={fmtNum(sum(del, "uploaded"))} unit="WTG" sub="New work received" delta={{ ...change(sum(del, "uploaded"), sum(delPrev, "uploaded")), label: "vs previous period" }} href="#deliveries" />
-        <KpiCard label="Pending (inventory)" value={fmtNum(sum(del, "inventory"))} unit="WTG" sub={`≈ ${fmtNum(clearDays.reduce((a, c) => a + c.inv, 0) / Math.max(1e-9, clearDays.reduce((a, c) => a + c.avg, 0)), 1)} working days to clear`} delta={{ ...change(sum(del, "inventory"), sum(delPrev, "inventory")), upIsGood: false, label: "vs end of previous period" }} href="#deliveries" formula="Current Inventory on the last working day. Days to clear = inventory ÷ average delivered per working day over the last 10 working days (an estimate; the sheets have no per-WTG dates)." />
+        <KpiCard label="Delivered" value={fmtNum(sum(del, "delivered"))} unit="WTG" sub="FQC output" delta={{ ...change(sum(del, "delivered"), sum(delPrev, "delivered")), label: vsCmp }} href="#deliveries" />
+        <KpiCard label="Uploaded" value={fmtNum(sum(del, "uploaded"))} unit="WTG" sub="New work received" delta={{ ...change(sum(del, "uploaded"), sum(delPrev, "uploaded")), label: vsCmp }} href="#deliveries" />
+        <KpiCard label="Pending (inventory)" value={fmtNum(sum(del, "inventory"))} unit="WTG" sub={`≈ ${fmtNum(clearDays.reduce((a, c) => a + c.inv, 0) / Math.max(1e-9, clearDays.reduce((a, c) => a + c.avg, 0)), 1)} working days to clear`} delta={{ ...change(sum(del, "inventory"), sum(delPrev, "inventory")), upIsGood: false, label: `vs end of ${fmtRange(cmp.from, cmp.to)}` }} href="#deliveries" formula="Current Inventory on the last working day. Days to clear = inventory ÷ average delivered per working day over the last 10 working days (an estimate; the sheets have no per-WTG dates)." />
         <KpiCard label="Open quality issues" value={fmtNum(sum(del, "qualityIssues"))} sub={`${fmtNum(out.reworkQty)} QI/rework resolved · ${fmtNum(sum(del, "duplicates"))} duplicates`} href="#quality" />
       </div>
 

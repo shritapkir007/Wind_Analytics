@@ -303,9 +303,14 @@ maintained) differ from these and are **not** used.
 Statuses: Not Started, In Progress, Pending, Under Review, On Hold, Completed. **Overdue** is
 computed (due_on < today and status ≠ Completed), never stored. Workload = open tasks per assignee.
 
-### 6.7 Change vs previous period
+### 6.7 Change vs the same dates last month
 
-Every KPI card compares with the previous equal-length period and shows Δ and Δ %. A single day
+Every KPI card compares with **the same dates last month** (decision 9 Dec 2026, was the
+equal-length period just before) and shows Δ and Δ %, labelled with the dates ("vs 1 – 9 Nov").
+`samePeriodLastMonth` in `dates.ts`: 1–9 Dec → 1–9 Nov; a range ending on its month's last day
+ends on the last day of the earlier month (1–31 Dec → 1–30 Nov, 1–31 Mar → 1–28 Feb); a day
+the earlier month lacks becomes its last day (29–30 Mar → 28 Feb); a range longer than a month
+moves back by the months it covers (Sep–Nov → Jun–Aug), so the two never overlap. A single day
 compares with the **previous working day** (a day on which at least half the active roster was
 scheduled, so Saturdays with a few people working are skipped). Daily / weekly / monthly output
 windows end at the latest working day that most present people have logged (people log at the
@@ -667,8 +672,8 @@ so the app reads Asana directly for everything that sheet held.
 The Reports page and its exports are built by one function, `buildFullReport`
 (`web/src/lib/domain/report-full.ts`), so the page and the Excel / CSV / PDF files always agree.
 
-- **Comparison.** Every report is compared with the previous period of the same length (daily:
-  the day before; weekly: the week before; monthly / custom: the same number of days before).
+- **Comparison.** Daily reports compare with the day before; weekly, monthly and custom ones with
+  the same dates last month (§6.7, decision 9 Dec 2026).
   Counts show the percent change and the difference; percentages (attendance, productivity,
   target vs actual) show the change in points.
 - **Chapters.** Tables and charts are grouped into People & attendance, Output & productivity,
@@ -737,7 +742,7 @@ to pick from) or no open tasks shows "—".
   The Asana counts use the explorer's own filter (`exploreRows`), so the link shows the same
   number. With nothing to show it says "All clear".
 - **Comparison chips** on the hero stats. Present, on leave, absent and the output day compare
-  with the previous working day; productivity compares with the previous period
+  with the previous working day; productivity compares with the same dates last month
   (`comparisonPeriod`), in percentage points. Green = better, red = worse; hovering gives the
   exact change. No chip when both values are 0.
 - **Trends**:

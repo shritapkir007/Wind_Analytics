@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildDataset, employeePerformance, headcount, outputSummary, processTargets, teamPerformance, teamTotals, deliverySummary, comparisonPeriod } from "@/lib/domain/metrics";
 import { classifyCode } from "@/lib/sheets/parsers/calendarView";
-import { presetRange, previousPeriod } from "@/lib/domain/dates";
+import { addMonths, presetRange, previousPeriod, samePeriodLastMonth } from "@/lib/domain/dates";
 import type { CalendarDay, Employee, LeaveRequest, OutputSubmission, TargetRow } from "@/lib/types";
 
 const emp = (key: string, section = "Wind Team", isActive = true): Employee => ({ key, email: key, name: key.split("@")[0], role: "Engineer", section, isActive, employeeCode: null });
@@ -88,6 +88,19 @@ describe("periods & deliveries", () => {
     expect(presetRange("last_month", "2026-03-15")).toEqual({ from: "2026-02-01", to: "2026-02-28" });
     expect(previousPeriod("2026-01-05", "2026-01-11")).toEqual({ from: "2025-12-29", to: "2026-01-04" });
     expect(comparisonPeriod(ds, { from: "2026-01-07", to: "2026-01-07" })).toEqual({ from: "2026-01-06", to: "2026-01-06" });
+  });
+
+  it("compares a range with the same dates last month (9 Dec 2026)", () => {
+    expect(samePeriodLastMonth("2026-12-01", "2026-12-09")).toEqual({ from: "2026-11-01", to: "2026-11-09" });
+    expect(samePeriodLastMonth("2026-12-07", "2026-12-13")).toEqual({ from: "2026-11-07", to: "2026-11-13" }); // a week
+    expect(samePeriodLastMonth("2026-11-29", "2026-12-05")).toEqual({ from: "2026-10-29", to: "2026-11-05" }); // across months
+    expect(samePeriodLastMonth("2026-12-01", "2026-12-31")).toEqual({ from: "2026-11-01", to: "2026-11-30" }); // full month
+    expect(samePeriodLastMonth("2026-03-01", "2026-03-31")).toEqual({ from: "2026-02-01", to: "2026-02-28" });
+    expect(samePeriodLastMonth("2026-03-29", "2026-03-30")).toEqual({ from: "2026-02-28", to: "2026-02-28" }); // no 29/30 Feb
+    expect(samePeriodLastMonth("2026-01-01", "2026-01-10")).toEqual({ from: "2025-12-01", to: "2025-12-10" }); // year change
+    expect(samePeriodLastMonth("2026-09-01", "2026-11-30")).toEqual({ from: "2026-06-01", to: "2026-08-31" }); // a quarter
+    expect(addMonths("2026-03-31", -1)).toBe("2026-02-28");
+    expect(comparisonPeriod(ds, { from: "2026-01-05", to: "2026-01-11" })).toEqual({ from: "2025-12-05", to: "2025-12-11" });
   });
   it("uses the last working day's inventory, not weekend zeros", () => {
     const d = buildDataset({

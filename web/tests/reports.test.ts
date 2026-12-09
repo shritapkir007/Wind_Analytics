@@ -15,12 +15,12 @@ const sub = (k: string, date: string, entries: Record<string, number>): OutputSu
 const targets: TargetRow[] = [{ key: "external|fqc", method: "External", process: "FQC", images: "", range: "10-12", perDay: 11, minutesPerWtg: 33 }];
 const A = "a@x.com";
 const B = "b@x.com";
-// previous week Mon 29 Dec – Sun 4 Jan; report week Mon 5 – Sun 11 Jan 2026
-const days = ["2025-12-29", "2025-12-30", "2026-01-05", "2026-01-06"];
+// report week Mon 5 – Sun 11 Jan 2026; compared with the same dates last month, 5 – 11 Dec 2025
+const days = ["2025-12-08", "2025-12-09", "2026-01-05", "2026-01-06"];
 const ds = buildDataset({
   today: "2026-01-11",
   employees: [emp(A), emp(B, "GWO")],
-  submissions: [sub(A, "2025-12-29", { Ext_FQC: 11 }), sub(A, "2026-01-05", { Ext_FQC: 22 }), sub(B, "2026-01-06", { Ext_FQC: 5.5 })],
+  submissions: [sub(A, "2025-12-08", { Ext_FQC: 11 }), sub(A, "2026-01-05", { Ext_FQC: 22 }), sub(B, "2026-01-06", { Ext_FQC: 5.5 })],
   calendar: days.flatMap((d) => [day(A, d), day(B, d)]),
   leave: [],
   delivery: [],
@@ -33,8 +33,8 @@ const ds = buildDataset({
 describe("buildReport", () => {
   const r = buildReport(ds, "weekly", { from: "2026-01-05", to: "2026-01-11" }, {});
 
-  it("compares with the previous period of the same length", () => {
-    expect(r.prev).toEqual({ from: "2025-12-29", to: "2026-01-04" });
+  it("compares with the same dates last month", () => {
+    expect(r.prev).toEqual({ from: "2025-12-05", to: "2025-12-11" });
     const td = r.kpis.find((k) => k.label === "Target-days earned")!;
     expect(td.value).toBe("2.5"); // 22/11 + 5.5/11
     expect(td.delta).toMatchObject({ abs: 1.5, pct: 150, upIsGood: true });

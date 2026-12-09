@@ -92,7 +92,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   const openSites = sites.filter((s) => !isDone(s.status));
 
-  // ---- comparisons on the hero stats: the previous working day, or the previous period
+  // ---- comparisons on the hero stats: the previous working day, or the same dates last month
   const prevDay = previousWorkingDay(ds, day);
   const hcPrev = headcount(ds, prevDay, scope);
   const vsDay = fmtDate(prevDay);
