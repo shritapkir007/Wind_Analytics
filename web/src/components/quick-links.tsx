@@ -4,7 +4,8 @@ import { BarChart3, Bell, Boxes, CalendarCheck2, CheckCheck, Flag, ListChecks, L
 
 const RANK: Record<string, number> = { viewer: 0, lead: 1, manager: 2, admin: 3 };
 
-export function QuickLinks({ query, mode, role }: { query: string; mode: "sheets" | "app"; role: string }) {
+/** pages: the hrefs this user may open (Settings → Page access); undefined = all. */
+export function QuickLinks({ query, mode, role, pages }: { query: string; mode: "sheets" | "app"; role: string; pages?: string[] }) {
   const lead = (RANK[role] ?? 0) >= 1;
   const links = [
     { href: "/attendance", label: "Attendance & leave", icon: CalendarCheck2, keep: true },
@@ -25,7 +26,7 @@ export function QuickLinks({ query, mode, role }: { query: string; mode: "sheets
   ];
   return (
     <nav aria-label="Quick access" className="mb-1 flex flex-wrap gap-2">
-      {links.map(({ href, label, icon: Icon, keep }) => (
+      {links.filter((l) => !pages || pages.includes(l.href)).map(({ href, label, icon: Icon, keep }) => (
         <Link
           key={href}
           href={`${href}${keep ? query : ""}`}

@@ -12,6 +12,7 @@ import { AutoSubmitForm } from "@/components/auto-submit";
 import { MultiSelect } from "@/components/multi-select";
 import { AsanaSitesTab, InsightsLinks } from "./asana-sites";
 import { ListFilter } from "lucide-react";
+import { requirePageAccess } from "@/lib/page-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -62,6 +63,8 @@ function Tabs({ active }: { active: "priority" | "asana" }) {
 }
 
 export default async function Priority({ searchParams }: { searchParams: Promise<SP> }) {
+  const denied = await requirePageAccess("priority");
+  if (denied) return denied;
   const sp = await searchParams;
   if (sp.view === "asana")
     return (

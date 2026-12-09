@@ -82,6 +82,11 @@ const TONE_CLS: Record<AttentionItem["tone"], { box: string; dot: string; num: s
 };
 
 /** What to act on now, most urgent first; every item opens the list behind it. */
+/** A link when the user may open the page (href set), else a plain box with the same look. */
+function AttentionBox({ href, className, children }: { href: string; className: string; children: ReactNode }) {
+  return href ? <a href={href} className={`lift ${className}`}>{children}</a> : <div className={className}>{children}</div>;
+}
+
 export function AttentionStrip({ items }: { items: AttentionItem[] }) {
   return (
     <section aria-labelledby="attention-title" className="mt-5">
@@ -96,7 +101,7 @@ export function AttentionStrip({ items }: { items: AttentionItem[] }) {
         <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
           {items.map((it) => (
             <li key={it.id}>
-              <a href={it.href} className={`lift flex h-full items-center gap-3 rounded-2xl border px-3.5 py-3 transition-colors ${TONE_CLS[it.tone].box}`}>
+              <AttentionBox href={it.href} className={`flex h-full items-center gap-3 rounded-2xl border px-3.5 py-3 transition-colors ${TONE_CLS[it.tone].box}`}>
                 <span className={`tnum min-w-[2.2ch] text-[26px] leading-none font-bold ${TONE_CLS[it.tone].num}`}>{it.count.toLocaleString("en-IN")}</span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
@@ -106,8 +111,8 @@ export function AttentionStrip({ items }: { items: AttentionItem[] }) {
                   </span>
                   {it.detail && <span className="mt-0.5 block truncate text-[11.5px] text-ink-2" title={it.detail}>{it.detail}</span>}
                 </span>
-                <ChevronRight size={16} className="shrink-0 text-muted" aria-hidden />
-              </a>
+                {it.href && <ChevronRight size={16} className="shrink-0 text-muted" aria-hidden />}
+              </AttentionBox>
             </li>
           ))}
         </ul>

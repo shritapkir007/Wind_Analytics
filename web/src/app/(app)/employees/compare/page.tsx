@@ -10,10 +10,13 @@ import { fmtNum, fmtPct, qs, type SP } from "@/lib/view";
 import { FormulaCard } from "@/components/formula-card";
 
 import { teamLabel } from "@/lib/teams";
+import { requirePageAccess } from "@/lib/page-guard";
 export const dynamic = "force-dynamic";
 const COLORS = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)"];
 
 export default async function Compare({ searchParams }: { searchParams: Promise<SP> }) {
+  const denied = await requirePageAccess("employees");
+  if (denied) return denied;
   const { ds, sp, v, filter, barProps } = await loadPage(searchParams);
   const list = (x: string | string[] | undefined) => (Array.isArray(x) ? x.join(",") : x ?? "");
   const raw = `${list(sp.ids)},${list(sp.p)}`;

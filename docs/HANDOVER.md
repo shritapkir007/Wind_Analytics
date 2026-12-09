@@ -29,6 +29,12 @@ across teams.
 Roles can be changed at any time in the same list; the change applies within 10 minutes (or at
 the next sign-in).
 
+**Which pages each role sees** is set in **Settings → Page access** (admins): tick the roles that
+may open each page. A hidden page leaves the sidebar, the dashboard's quick links and search, and
+its address shows "You don't have access to this page". Admins always see every page; Dashboard
+and Settings are always open; Approvals and Inventory need at least Lead, People & Teams at least
+Manager. Until an admin changes it, every role sees what it did before.
+
 ## 2. Never have a single admin
 
 * Make **at least two admins** in Settings (e.g. you and the manager, or two co-leads).

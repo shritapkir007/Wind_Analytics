@@ -215,3 +215,25 @@ test("dashboard filter bar drives every card and quick links keep the filters", 
   await expect(page).toHaveURL(/\/asana/, { timeout: 30_000 });
   await expect(page.getByRole("heading", { name: "Asana explorer" })).toBeVisible({ timeout: 30_000 });
 });
+
+test("admins set page access per role in Settings; floors and always-open pages cannot be changed", async ({ page }) => {
+  await page.goto("/settings#page-access");
+  await expect(page.getByRole("heading", { name: "Page access" })).toBeVisible();
+  const viewerOverview = page.getByLabel("Viewer can open Overview");
+  await expect(viewerOverview).toBeChecked();
+  await expect(page.getByLabel("Viewer can open People & Teams")).toBeDisabled(); // managers and up
+  await expect(page.getByLabel("Viewer can open Dashboard")).toBeDisabled(); // always open
+  await viewerOverview.uncheck();
+  await page.getByRole("button", { name: "Save page access" }).click();
+  await expect(page.getByText("Saved · applies on the next page load")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Viewer can open Overview")).not.toBeChecked();
+  // the admin still sees the page
+  await page.goto("/overview");
+  await expect(page.getByText("You don’t have access to this page.")).toHaveCount(0);
+  // put it back
+  await page.goto("/settings#page-access");
+  await page.getByLabel("Viewer can open Overview").check();
+  await page.getByRole("button", { name: "Save page access" }).click();
+  await expect(page.getByText("Saved · applies on the next page load")).toBeVisible();
+});

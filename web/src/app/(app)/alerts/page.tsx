@@ -8,6 +8,7 @@ import { AckButton } from "@/components/admin-client";
 import { ALERT_KINDS, getSettings } from "@/lib/domain/settings";
 import { fmtDate } from "@/lib/domain/dates";
 import { qs, type SP } from "@/lib/view";
+import { requirePageAccess } from "@/lib/page-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,8 @@ function subjectHref(a: { subjectType: string; subjectId: string | null }) {
 }
 
 export default async function Alerts({ searchParams }: { searchParams: Promise<SP> }) {
+  const denied = await requirePageAccess("alerts");
+  if (denied) return denied;
   const sp = await searchParams;
   const user = await currentUser();
   const settings = await getSettings();

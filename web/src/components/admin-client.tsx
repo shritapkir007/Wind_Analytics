@@ -3,7 +3,8 @@
 import { useActionState, useState, useTransition } from "react";
 import { Check, Loader2, RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { acknowledgeAlert, addUser, setUserRole, syncNow, updateSettings } from "@/app/(app)/admin-actions";
+import { acknowledgeAlert, addUser, setUserRole, syncNow, updatePageAccess, updateSettings } from "@/app/(app)/admin-actions";
+import { ACCESS_ROLES, PAGES, type PageAccess } from "@/lib/page-access";
 import { getSyncState } from "@/app/(app)/sync-actions";
 import { btn, input } from "./ui";
 
@@ -141,6 +142,69 @@ export function AddUser({ domain }: { domain: string }) {
       </button>
       {state.error && <span className="text-[12px] text-critical">{state.error}</span>}
       {state.ok && <span className="text-[12px] text-good">Saved</span>}
+    </form>
+  );
+}
+
+const ROLE_LABEL = { viewer: "Viewer", lead: "Lead", manager: "Manager" } as const;
+const RANK = { viewer: 0, lead: 1, manager: 2 } as const;
+
+/** Settings → Page access: one row per page, a checkbox per role. Admins always see every page. */
+export function PageAccessForm({ access, editable }: { access: PageAccess; editable: boolean }) {
+  const [state, action, pending] = useActionState(updatePageAccess, { ok: false } as { ok: boolean; error?: string });
+  return (
+    <form action={action}>
+      <div className="overflow-x-auto">
+        <table className="w-full text-[13px]">
+          <thead>
+            <tr className="border-b border-line text-left text-[11.5px] font-semibold tracking-wide text-ink-2 uppercase">
+              <th className="py-2 pr-3">Page</th>
+              {ACCESS_ROLES.map((r) => <th key={r} className="px-2 py-2 text-center">{ROLE_LABEL[r]}</th>)}
+              <th className="px-2 py-2 text-center">Admin</th>
+            </tr>
+          </thead>
+          <tbody>
+            {PAGES.map((p) => (
+              <tr key={p.id} className="border-b border-line last:border-0">
+                <td className="py-2 pr-3">
+                  <span className="font-medium text-ink">{p.label}</span>
+                  {p.group === "More" && <span className="ml-1.5 text-[11px] text-muted">More</span>}
+                  {p.note && <span className="block text-[11.5px] text-ink-2">{p.note}</span>}
+                </td>
+                {ACCESS_ROLES.map((r) => {
+                  const belowFloor = RANK[r] < RANK[p.floor];
+                  const fixed = belowFloor || p.locked;
+                  return (
+                    <td key={r} className="px-2 py-2 text-center">
+                      <input
+                        type="checkbox"
+                        name={`${p.id}:${r}`}
+                        defaultChecked={access[p.id]?.includes(r)}
+                        disabled={!editable || fixed}
+                        aria-label={`${ROLE_LABEL[r]} can open ${p.label}`}
+                        title={belowFloor ? `${p.label} needs at least ${ROLE_LABEL[p.floor]}` : p.locked ? "Always open" : undefined}
+                        className="h-4 w-4 accent-[var(--accent)] disabled:opacity-40"
+                      />
+                    </td>
+                  );
+                })}
+                <td className="px-2 py-2 text-center">
+                  <input type="checkbox" checked readOnly disabled aria-label={`Admin can open ${p.label}`} title="Admins always see every page" className="h-4 w-4 accent-[var(--accent)] opacity-40" />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {editable && (
+        <div className="mt-4 flex items-center gap-3">
+          <button type="submit" className={btn.primary} disabled={pending}>
+            {pending ? "Saving…" : "Save page access"}
+          </button>
+          {state.ok && <span role="status" className="text-[12.5px] text-good">Saved · applies on the next page load</span>}
+          {state.error && <span role="alert" className="text-[12.5px] text-critical">{state.error}</span>}
+        </div>
+      )}
     </form>
   );
 }

@@ -13,12 +13,15 @@ import { fmtNum, type SP } from "@/lib/view";
 import { Badge, Card, CardBody, CardHeader, Empty, PageHeader, Table, td, th } from "@/components/ui";
 import { CancelLeave, LeaveForm, OutputForm, OvertimeForm, ZohoLeave } from "@/components/entry/forms";
 import { getSettings } from "@/lib/domain/settings";
+import { requirePageAccess } from "@/lib/page-guard";
 
 export const dynamic = "force-dynamic";
 
 const tone = (s: string) => (s === "Approved" ? "good" : s === "Declined" || s === "Cancelled" ? "critical" : "warning");
 
 export default async function MyWorkspace({ searchParams }: { searchParams: Promise<SP> }) {
+  const denied = await requirePageAccess("me");
+  if (denied) return denied;
   const guard = await requireAppModePage("My workspace");
   if (guard) return guard;
   const sp = await searchParams;

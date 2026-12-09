@@ -19,6 +19,8 @@ import { teamOf, teamTree } from "@/lib/teams";
 import { FAMILY_COLOR, fmtNum, fmtPct, qs, type SP } from "@/lib/view";
 import { FilterBar } from "@/components/filter-bar";
 import { QuickLinks } from "@/components/quick-links";
+import { getPageAccess } from "@/lib/domain/page-access";
+import { canOpenHref, openHrefs } from "@/lib/page-access";
 import { Badge, Card, CardBody, CardHeader, Empty } from "@/components/ui";
 import { SegmentedBar } from "@/components/segmented";
 import { AutoRefresh } from "@/components/auto-refresh";
@@ -99,6 +101,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const prevOutDay = previousWorkingDay(ds, outDay);
   const dayOutPrev = outputSummary(ds, { from: prevOutDay, to: prevOutDay, ...scope });
 
+  // links only to pages this user may open (Settings → Page access)
+  const access = await getPageAccess();
+  const link = (href: string) => (canOpenHref(access, user.role, href) ? href : undefined);
+
   // ---- needs attention (the Asana numbers are the explorer's own filters, so the links show the same count)
   const lateInWork = exploreRows(asanaTasks, { board: ["pipeline"], overdue: true, inWork: true }, today).total;
   const waitingRows = exploreRows(asanaTasks, { board: ["pipeline"], inWork: true, raised: "only" }, today).rows;
@@ -114,7 +120,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     criticalAlerts: openAlerts.filter((a) => a.severity === "critical").length,
     approvals: mode === "app" && user.role !== "viewer" ? pending : null,
     notLogged: { n: headcount(ds, lastWorkDay, scope).noOutputLogged, date: lastWorkDay },
-  });
+  }).map((it) => ({ ...it, href: link(it.href) ?? "" }));
 
   // ---- trends: the selected period (a single day shows the 14 days up to it)
   // up to the latest day whose output is in (today joins once most people have logged)
@@ -148,15 +154,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <AutoRefresh seconds={60} />
         </div>
         <div className="relative mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-          <HeroStat label={day === today ? "Present today" : `Present ${fmtDate(day)}`} value={fmtNum(hc.present, 1)} sub={`of ${hc.active} · ${hc.wfh} WFH`} href={`/attendance${qs(sp)}`} delta={delta(hc.present, hcPrev.present, { upIsGood: true, vs: vsDay })} />
-          <HeroStat label="On leave" value={fmtNum(hc.onLeave)} sub={hc.unplannedLeave ? `${hc.unplannedLeave} unplanned` : "planned"} href={`/attendance${qs(sp)}`} delta={delta(hc.onLeave, hcPrev.onLeave, { upIsGood: false, vs: vsDay })} />
+          <HeroStat label={day === today ? "Present today" : `Present ${fmtDate(day)}`} value={fmtNum(hc.present, 1)} sub={`of ${hc.active} · ${hc.wfh} WFH`} href={link(`/attendance${qs(sp)}`)} delta={delta(hc.present, hcPrev.present, { upIsGood: true, vs: vsDay })} />
+          <HeroStat label="On leave" value={fmtNum(hc.onLeave)} sub={hc.unplannedLeave ? `${hc.unplannedLeave} unplanned` : "planned"} href={link(`/attendance${qs(sp)}`)} delta={delta(hc.onLeave, hcPrev.onLeave, { upIsGood: false, vs: vsDay })} />
           <HeroStat label="Absent (LoP)" value={fmtNum(hc.absent)} sub={hc.noOutputLogged ? `${hc.noOutputLogged} not logged yet` : "everyone logged"} delta={delta(hc.absent, hcPrev.absent, { upIsGood: false, vs: vsDay, digits: 0 })} />
-          <HeroStat label="Productivity" value={fmtPct(totals.productivityPct)} sub={`${periodLabel} · ${fmtNum(totals.targetDays, 0)} target-days`} href={`/employees${qs(sp)}`} delta={delta(totals.productivityPct, totalsPrev.productivityPct, { upIsGood: true, vs: fmtRange(cmp.from, cmp.to), pts: true, digits: 0 })} />
-          <HeroStat label={`Output ${fmtDate(outDay)}`} value={fmtNum(dayOut.targetDays, 1)} sub={`target-days · ${dayOut.people} people`} href={`/output${qs(sp, { preset: "custom", from: outDay, to: outDay })}`} delta={delta(dayOut.targetDays, dayOutPrev.targetDays, { upIsGood: true, vs: fmtDate(prevOutDay) })} />
+          <HeroStat label="Productivity" value={fmtPct(totals.productivityPct)} sub={`${periodLabel} · ${fmtNum(totals.targetDays, 0)} target-days`} href={link(`/employees${qs(sp)}`)} delta={delta(totals.productivityPct, totalsPrev.productivityPct, { upIsGood: true, vs: fmtRange(cmp.from, cmp.to), pts: true, digits: 0 })} />
+          <HeroStat label={`Output ${fmtDate(outDay)}`} value={fmtNum(dayOut.targetDays, 1)} sub={`target-days · ${dayOut.people} people`} href={link(`/output${qs(sp, { preset: "custom", from: outDay, to: outDay })}`)} delta={delta(dayOut.targetDays, dayOutPrev.targetDays, { upIsGood: true, vs: fmtDate(prevOutDay) })} />
           {mode === "app" && user.role !== "viewer" ? (
-            <HeroStat label="Approvals" value={pending} sub="waiting for you" href="/approvals" />
+            <HeroStat label="Approvals" value={pending} sub="waiting for you" href={link("/approvals")} />
           ) : (
-            <HeroStat label="Open alerts" value={openAlerts.length} sub={`${openAlerts.filter((a) => a.severity === "critical").length} critical`} href="/alerts" />
+            <HeroStat label="Open alerts" value={openAlerts.length} sub={`${openAlerts.filter((a) => a.severity === "critical").length} critical`} href={link("/alerts")} />
           )}
         </div>
       </section>
@@ -164,7 +170,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {/* ---------------- one filter bar for every card + one-click access ---------------- */}
       <div className="mt-5">
         <FilterBar {...barProps} />
-        <QuickLinks query={qs(sp)} mode={mode} role={user.role} />
+        <QuickLinks query={qs(sp)} mode={mode} role={user.role} pages={openHrefs(access, user.role)} />
       </div>
 
       {/* ---------------- what to act on now ---------------- */}

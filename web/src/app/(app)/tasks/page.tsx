@@ -8,6 +8,7 @@ import { isOverdue, taskSummary, TASK_STATUSES } from "@/lib/domain/metrics";
 import { addDays, fmtDate, weekStart } from "@/lib/domain/dates";
 import { fmtNum, fmtPct, qs, type SP } from "@/lib/view";
 import { DeleteTask, DueInput, NewTask, StatusSelect } from "./task-client";
+import { requirePageAccess } from "@/lib/page-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,8 @@ const PRIO_TONE = { Critical: "critical", High: "warning", Medium: "neutral", Lo
 const code = (id: number) => `TSK-${String(id).padStart(4, "0")}`;
 
 export default async function Tasks({ searchParams }: { searchParams: Promise<SP> }) {
+  const denied = await requirePageAccess("tasks");
+  if (denied) return denied;
   const { ds, sp, v, barProps } = await loadPage(searchParams);
   const user = await currentUser();
   const editable = can(user, "lead");

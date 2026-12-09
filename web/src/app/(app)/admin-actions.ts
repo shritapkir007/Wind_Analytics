@@ -9,6 +9,8 @@ import { nowIso } from "@/lib/config";
 import { runSync } from "@/lib/sync/run";
 import { refreshAlerts } from "@/lib/domain/alerts";
 import { ALERT_KINDS, getSettings, saveSettings } from "@/lib/domain/settings";
+import { savePageAccess } from "@/lib/domain/page-access";
+import { ACCESS_ROLES, PAGES, type PageAccess } from "@/lib/page-access";
 
 export async function syncNow(mode: "quick" | "full") {
   const user = await requireRole("manager");
@@ -93,6 +95,19 @@ export async function addUser(_: { ok: boolean; error?: string }, fd: FormData) 
     const db = await getDb();
     await db.insert(schema.users).values({ email, role }).onConflictDoUpdate({ target: schema.users.email, set: { role } });
     revalidatePath("/settings");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** Settings → Page access: which roles may open each page (checkbox "<page>:<role>"). */
+export async function updatePageAccess(_: { ok: boolean; error?: string }, fd: FormData) {
+  try {
+    const user = await requireRole("admin");
+    const access: PageAccess = Object.fromEntries(PAGES.map((p) => [p.id, ACCESS_ROLES.filter((r) => fd.get(`${p.id}:${r}`) === "on")]));
+    await savePageAccess(access, user.email);
+    revalidatePath("/", "layout");
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

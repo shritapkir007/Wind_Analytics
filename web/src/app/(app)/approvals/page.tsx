@@ -9,10 +9,13 @@ import { requireAppModePage } from "@/lib/entry/page-guard";
 import { teamLabel } from "@/lib/teams";
 import { Badge, Card, CardHeader, Empty, PageHeader, Table, td, th } from "@/components/ui";
 import { Decision } from "@/components/entry/forms";
+import { requirePageAccess } from "@/lib/page-guard";
 
 export const dynamic = "force-dynamic";
 
 export default async function Approvals() {
+  const denied = await requirePageAccess("approvals");
+  if (denied) return denied;
   const guard = await requireAppModePage("Approvals");
   if (guard) return guard;
   const me = await whoAmI(await currentUser());

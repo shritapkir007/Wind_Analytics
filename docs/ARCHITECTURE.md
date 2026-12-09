@@ -757,6 +757,26 @@ Asana keeps the WTG as one field, "WTG ID#" = `<WTG ID> - <serial>` (e.g. `F-07 
 which `splitWtg` splits. A value without " - " is all WTG ID, and an empty half shows "—". The
 CSV download has the same columns.
 
+### Page access (9 Dec 2026)
+
+**Settings → Page access** lets an admin choose, page by page, which roles (Viewer, Lead,
+Manager) may open it; admins always see everything. Stored as `settings.pageAccess`
+(`{ pageId: roles[] }`); `lib/page-access.ts` (pure, tested) holds the page list and the rules,
+`lib/domain/page-access.ts` reads and saves it (once per request).
+- Defaults are the app's behaviour before (every page open, role pages from their floor), so
+  nothing changes until an admin saves.
+- Floors can't be lowered: Approvals and Inventory need Lead, People & Teams needs Manager.
+  Dashboard and Settings are locked open, so no one is locked out.
+- Enforced on the server: each page starts with `requirePageAccess(id)` (`lib/page-guard.tsx`),
+  which renders "You don't have access to this page" instead of the page. A page's sub-pages count
+  as the page (`/employees/<key>`, `/employees/compare`). The report download (`/api/export`)
+  follows Reports and answers 403.
+- Hidden from the sidebar (`NavInfo.pages`), the dashboard quick links, hero cards and attention
+  strip (shown without a link), and search results (people and leave follow Employee
+  Performance, tasks follow Tasks, processes follow Output; date links each their page).
+- Local testing: with `AUTH_DEV_BYPASS=1`, `DEV_USER_ROLE=viewer|lead|manager` signs in as that
+  role (never in production).
+
 ### Access and handover (8 Dec 2026)
 
 [`docs/HANDOVER.md`](HANDOVER.md) explains how to give co-leads and managers access, and how to

@@ -10,6 +10,7 @@ import { buildFullReport } from "@/lib/domain/report-full";
 import { previousWorkingDay } from "@/lib/domain/metrics";
 import { addDays, fmtDate, fmtRange, monthEnd, monthStart } from "@/lib/domain/dates";
 import { qs, type SP } from "@/lib/view";
+import { requirePageAccess } from "@/lib/page-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -73,6 +74,8 @@ function TableCard({ t, file }: { t: ReportTable; file: string }) {
 }
 
 export default async function Reports({ searchParams }: { searchParams: Promise<SP> }) {
+  const denied = await requirePageAccess("reports");
+  if (denied) return denied;
   const { ds, sp, v, barProps } = await loadPage(searchParams);
   const kind = ((Array.isArray(sp.kind) ? sp.kind[0] : sp.kind) as ReportKind) ?? "daily";
   const k: ReportKind = KINDS.some(([x]) => x === kind) ? kind : "daily";
