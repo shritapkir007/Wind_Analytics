@@ -5,7 +5,7 @@ import { nowIso } from "../config";
 import { getDataset } from "./dataset";
 import { getSettings, type AppSettings } from "./settings";
 import { addDays, eachDay, fmtDate, weekStart } from "./dates";
-import { dayStatus, deliverySummary, employeePerformance, isOverdue, previousWorkingDay, type Dataset } from "./metrics";
+import { dayStatus, deliverySummary, employeePerformance, isOverdue, logsOccasionally, previousWorkingDay, type Dataset } from "./metrics";
 import { dispatchNotifications } from "../notify";
 
 export interface AlertDraft {
@@ -62,7 +62,7 @@ export function computeAlerts(ds: Dataset, s: AppSettings, sync: { status: strin
   if (on("no_output_logged")) {
     const until = addDays(today, -t.noOutputGraceDays);
     const logged = new Set(ds.submissions.map((x) => `${x.employeeKey}|${x.date}`));
-    for (const e of ds.employees.filter((x) => x.isActive)) {
+    for (const e of ds.employees.filter((x) => x.isActive && !logsOccasionally(x))) {
       for (const d of eachDay(addDays(today, -7), until)) {
         if (d >= today) continue;
         const c = ds.calendar.get(`${e.key}|${d}`);

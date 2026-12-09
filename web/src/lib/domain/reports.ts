@@ -185,7 +185,7 @@ export function buildReport(ds: Dataset, kind: ReportKind, range: { from: string
       title: "Present but no output logged",
       section: "People & attendance",
       columns: ["Employee", "Team", "Calendar"],
-      rows: st.filter((r) => (r.day?.presence ?? 0) > 0 && !r.outputLogged).map((r) => [r.employee.name, teamLabel(r.employee.section), r.day?.rawCode || "Working"]),
+      rows: st.filter((r) => (r.day?.presence ?? 0) > 0 && r.outputExpected && !r.outputLogged).map((r) => [r.employee.name, teamLabel(r.employee.section), r.day?.rawCode || "Working"]),
     });
   }
 

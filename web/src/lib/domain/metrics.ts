@@ -146,6 +146,41 @@ export function workPresence(c: CalendarDay | undefined): number {
   return c.presence ?? 0;
 }
 
+/**
+ * Team Leads and Tech. Associates (Calendar View role, decision 9 Dec 2026) lead, review and
+ * support, and log output only now and then. They are never "no output logged", and their
+ * productivity counts only the days they did log output (their output always counts for the team).
+ */
+export const OCCASIONAL_LOGGER_ROLES = ["Team Lead", "Tech. Associate"];
+const OCCASIONAL = new Set(["teamlead", "techassociate", "technicalassociate"]);
+export function logsOccasionally(e: Pick<Employee, "role"> | undefined): boolean {
+  return Boolean(e && OCCASIONAL.has(e.role.toLowerCase().replace(/[^a-z]/g, "")));
+}
+
+const loggedCache = new WeakMap<Dataset, Set<string>>();
+/** "employeeKey|date" of every User Input row. */
+function loggedDays(ds: Dataset): Set<string> {
+  let s = loggedCache.get(ds);
+  if (!s) loggedCache.set(ds, (s = new Set(ds.submissions.map((x) => `${x.employeeKey}|${x.date}`))));
+  return s;
+}
+
+/** A person-day's presence in the productivity denominator (occasional loggers: only days they logged). */
+export function productivePresence(ds: Dataset, e: Employee | undefined, key: string, date: string): number {
+  const w = workPresence(ds.calendar.get(`${key}|${date}`));
+  return w > 0 && logsOccasionally(e) && !loggedDays(ds).has(`${key}|${date}`) ? 0 : w;
+}
+
+/** Σ productivePresence over the period (up to today): the productivity denominator. */
+export function productiveDays(ds: Dataset, key: string, f: { from: string; to: string }): number {
+  const e = ds.emp.get(key);
+  if (!logsOccasionally(e)) return attendanceFor(ds, key, f).workDays;
+  const to = f.to < ds.today ? f.to : ds.today;
+  let n = 0;
+  for (const d of eachDay(f.from, to)) n += productivePresence(ds, e, key, d);
+  return n;
+}
+
 export interface AttendanceSummary {
   scheduledDays: number; // working days (not week off / holiday), up to today
   presentDays: number; // Σ presence weight (attendance)
@@ -194,6 +229,8 @@ export interface DayStatusRow {
   leaveType: string | null;
   unplanned: boolean;
   outputLogged: boolean;
+  /** false for Team Leads / Tech. Associates, who log output only now and then. */
+  outputExpected: boolean;
 }
 
 /** Status of every in-scope employee on one date. */
@@ -206,7 +243,7 @@ export function dayStatus(ds: Dataset, date: string, f: Pick<Filter, "section" |
     if (!day) status = "no_record";
     else if (day.category === "lop") status = "absent";
     else status = day.category as DayStatusRow["status"];
-    return { employee: e, day, status, leaveType: day?.leaveType ?? null, unplanned, outputLogged: logged.has(e.key) };
+    return { employee: e, day, status, leaveType: day?.leaveType ?? null, unplanned, outputLogged: logged.has(e.key), outputExpected: !logsOccasionally(e) };
   });
 }
 
@@ -241,7 +278,7 @@ export function headcount(ds: Dataset, date: string, f: Pick<Filter, "section" |
     if (r.status === "absent") h.absent++;
     if (r.status === "week_off") h.weekOff++;
     if (r.status === "holiday") h.holiday++;
-    if (workPresence(r.day) > 0 && !r.outputLogged && date < ds.today) h.noOutputLogged++;
+    if (workPresence(r.day) > 0 && r.outputExpected && !r.outputLogged && date < ds.today) h.noOutputLogged++;
   }
   return h;
 }
@@ -293,7 +330,11 @@ export interface EmployeePerformance {
   attendance: AttendanceSummary;
   output: OutputSummary;
   daysWithOutput: number;
-  noOutputDays: number; // present working days (before today) with no User Input row
+  noOutputDays: number; // present working days (before today) with no User Input row (0 for occasional loggers)
+  /** Team Lead / Tech. Associate: output is logged only now and then. */
+  logsOccasionally: boolean;
+  /** The productivity denominator: present work days (occasional loggers: only days with output). */
+  productiveDays: number;
   productivityPct: number | null; // targetDays / presentDays
   coveragePct: number | null; // targetedQty / totalSteps
   rankable: boolean;
@@ -309,17 +350,20 @@ export function employeePerformance(ds: Dataset, key: string, f: Filter): Employ
   const output = outputSummary(ds, scoped);
   const subs = submissionsInScope(ds, scoped);
   const logged = new Set(subs.map((s) => s.date));
+  const occasional = logsOccasionally(employee);
   let noOutputDays = 0;
   const to = f.to < ds.today ? f.to : addDays(ds.today, -1);
-  for (const d of eachDay(f.from, to)) {
-    const c = ds.calendar.get(`${key}|${d}`);
-    if (workPresence(c) > 0 && !logged.has(d)) noOutputDays++;
-  }
-  const productivityPct = attendance.workDays > 0 ? (output.targetDays / attendance.workDays) * 100 : null;
+  if (!occasional)
+    for (const d of eachDay(f.from, to)) {
+      const c = ds.calendar.get(`${key}|${d}`);
+      if (workPresence(c) > 0 && !logged.has(d)) noOutputDays++;
+    }
+  const days = productiveDays(ds, key, f);
+  const productivityPct = days > 0 ? (output.targetDays / days) * 100 : null;
   const coveragePct = output.totalSteps > 0 ? (output.targetedQty / output.totalSteps) * 100 : null;
   const rankable =
-    productivityPct !== null && (coveragePct ?? 0) >= RANKING_RULES.minCoveragePct && attendance.workDays >= RANKING_RULES.minPresentDays;
-  return { employee, attendance, output, daysWithOutput: logged.size, noOutputDays, productivityPct, coveragePct, rankable, rank: null };
+    productivityPct !== null && (coveragePct ?? 0) >= RANKING_RULES.minCoveragePct && days >= RANKING_RULES.minPresentDays;
+  return { employee, attendance, output, daysWithOutput: logged.size, noOutputDays, logsOccasionally: occasional, productiveDays: days, productivityPct, coveragePct, rankable, rank: null };
 }
 
 export function teamPerformance(ds: Dataset, f: Filter): EmployeePerformance[] {
@@ -344,7 +388,7 @@ export interface TeamTotals {
 export function teamTotals(ds: Dataset, f: Filter): TeamTotals {
   const emps = employeesInScope(ds, f);
   let presentDays = 0;
-  for (const e of emps) presentDays += attendanceFor(ds, e.key, f).workDays; // productivity denominator
+  for (const e of emps) presentDays += productiveDays(ds, e.key, f); // productivity denominator
   const out = outputSummary(ds, f);
   const pt = processTargets(ds, f);
   const expected = pt.reduce((a, r) => a + r.expectedQty, 0);
@@ -447,7 +491,7 @@ export function outputSeries(ds: Dataset, f: Filter, g: Grain): SeriesPoint[] {
   const to = f.to < ds.today ? f.to : ds.today;
   for (const d of eachDay(f.from, to)) {
     const p = get(bucketOf(d, g));
-    for (const e of emps) p.presentDays += workPresence(ds.calendar.get(`${e.key}|${d}`));
+    for (const e of emps) p.presentDays += productivePresence(ds, e, e.key, d);
   }
   for (const p of map.values()) p.productivityPct = p.presentDays > 0 ? (p.targetDays / p.presentDays) * 100 : null;
   return [...map.values()].sort((a, b) => (a.bucket < b.bucket ? -1 : 1));
