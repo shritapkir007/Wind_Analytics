@@ -12,7 +12,11 @@ import { btn, input } from "@/components/ui";
 type Result = A.Result;
 const label = "mb-1 block text-[12px] font-medium text-ink-2";
 
-function useAction() {
+/**
+ * refresh: false for actions that revalidate the page they run on: the action's response already
+ * carries the updated page, so a router.refresh() would render it a second time.
+ */
+function useAction({ refresh = true }: { refresh?: boolean } = {}) {
   const [pending, start] = useTransition();
   const [res, setRes] = useState<Result | null>(null);
   const router = useRouter();
@@ -21,7 +25,7 @@ function useAction() {
       const r = await fn();
       setRes(r);
       if (r.ok) {
-        router.refresh();
+        if (refresh) router.refresh();
         after?.(r);
       }
     });
@@ -809,7 +813,7 @@ export interface PrioritySiteValue {
 }
 
 export function PrioritySiteForm({ value, statuses, asanaSites, onDone }: { value?: PrioritySiteValue; statuses: readonly string[]; asanaSites: string[]; onDone?: () => void }) {
-  const { pending, res, run } = useAction();
+  const { pending, res, run } = useAction({ refresh: false });
   const v = value ?? { site: "", customer: "", requestedBy: "", sla: "", status: statuses[0], comments: "", etd: null, asanaSite: null, inspectionType: null };
   const k = v.id ?? "new";
   const f = (name: keyof PrioritySiteValue, text: string, extra: Record<string, unknown> = {}) => (
@@ -875,7 +879,7 @@ export function PrioritySiteForm({ value, statuses, asanaSites, onDone }: { valu
 }
 
 export function MarkSiteComplete({ id, site }: { id: string; site: string }) {
-  const { pending, res, run } = useAction();
+  const { pending, res, run } = useAction({ refresh: false });
   return (
     <>
       <button
@@ -893,7 +897,7 @@ export function MarkSiteComplete({ id, site }: { id: string; site: string }) {
 }
 
 export function DeletePrioritySite({ id, site }: { id: string; site: string }) {
-  const { pending, run } = useAction();
+  const { pending, run } = useAction({ refresh: false });
   return (
     <button type="button" className={btn.ghost} disabled={pending} aria-label={`Remove ${site}`} onClick={() => confirm(`Remove ${site} from the priority list?`) && run(() => A.deletePrioritySite(id))}>
       <Trash2 size={14} aria-hidden />
