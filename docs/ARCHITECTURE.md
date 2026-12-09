@@ -762,6 +762,29 @@ Asana keeps the WTG as one field, "WTG ID#" = `<WTG ID> - <serial>` (e.g. `F-07 
 which `splitWtg` splits. A value without " - " is all WTG ID, and an empty half shows "—". The
 CSV download has the same columns.
 
+### Priority sites: "will we make it?" (9 Dec 2026)
+
+Each open priority site gets an estimated finish, compared with its ETD (`lib/forecast.ts`, pure
+and tested):
+- **Finishes are recorded by the sync** (`asana_done`, migration 0010). Before the open tasks are
+  replaced, pipeline tasks that were open at the last sync and are gone now (moved to Complete,
+  which is not read) are recorded as finished that day, unless the same site + WTG is now open on
+  Quality Issues (sent back, not done). Both boards must have been read; if over half of a large
+  pipeline (50+ tasks) vanishes at once it is treated as a partial read and nothing is recorded.
+  `settings.asanaDoneSince` is the first day this ran: history starts with the deploy.
+- **Pace** = the site's own finishes over the last 14 days (or the days since tracking started),
+  matched like the counts (same Asana site ignoring case and punctuation, the picked inspection
+  type). **Estimated finish** = today + WTGs still to do (being worked + QI) ÷ pace.
+- **States** under the ETD on the Sites table: *on track* (green), *N days after ETD* (red, "at
+  risk"), *No WTG finished in N days* (amber, "stalled"), *Measuring pace* for the first 3 days,
+  nothing for sites with no or several Asana matches. Paces under one a day show per week.
+- **At risk** = estimate after the ETD, or stalled with an ETD still ahead (`atRisk`; overdue
+  sites stay under Overdue). ETD filter "At risk (forecast)", a quick "At risk (n)" chip, a
+  "Priority sites at risk" box in the dashboard's Needs attention, and "est. <date>" on the
+  dashboard's Priority sites card.
+- A guide, not a promise: it assumes the recent pace continues and that tasks leave the pipeline
+  only when finished.
+
 ### Page access (9 Dec 2026)
 
 **Settings → Page access** lets an admin choose, page by page, which roles (Viewer, Lead,

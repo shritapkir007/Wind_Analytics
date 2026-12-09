@@ -160,14 +160,16 @@ export interface FilterableSite {
   comments: string;
   etd: string | null;
   live: Pick<SiteCounts, "asanaSite" | "match" | "wtgs"> & { types?: string[]; qi?: number; asanaRead?: boolean };
+  /** The finish forecast (lib/forecast.ts). */
+  forecast?: { state: string };
 }
 
 export const SITE_FILTER_KEYS = ["status", "customer", "type", "by", "sla"] as const;
 export type SiteFilterKey = (typeof SITE_FILTER_KEYS)[number];
 
 export interface SiteFilters extends Partial<Record<SiteFilterKey, string[]>> {
-  /** overdue = ETD passed and not complete; soon = due within 2 days; none = no ETD. */
-  etd?: "overdue" | "soon" | "none";
+  /** overdue = ETD passed and not complete; soon = due within 2 days; none = no ETD; risk = the forecast misses the ETD (or nothing finished lately). */
+  etd?: "overdue" | "soon" | "none" | "risk";
   /** wtgs = open WTGs in Asana; none = no open WTGs; pick = several Asana sites fit; close = not complete but nothing open in Asana. */
   asana?: "wtgs" | "none" | "pick" | "close";
   q?: string;
@@ -198,6 +200,14 @@ export function etdState(s: Pick<FilterableSite, "etd" | "status">, today: strin
   return s.etd <= addDays(today, 2) ? "soon" : "later";
 }
 
+/**
+ * Will miss its ETD on the current pace (forecast at risk), or has an ETD still ahead but no WTG
+ * finished lately (stalled). Overdue sites are under "Overdue".
+ */
+export function atRisk(s: Pick<FilterableSite, "etd" | "forecast">): boolean {
+  return s.forecast?.state === "at_risk" || (s.forecast?.state === "stalled" && Boolean(s.etd));
+}
+
 export function filterSites<T extends FilterableSite>(rows: T[], f: SiteFilters, today: string, done: (status: string) => boolean, skip?: SiteFilterKey): T[] {
   const q = norm(f.q ?? "");
   return rows.filter((s) => {
@@ -205,7 +215,7 @@ export function filterSites<T extends FilterableSite>(rows: T[], f: SiteFilters,
       if (k === skip || !f[k]?.length) continue;
       if (!FIELD[k](s).some((v) => f[k]!.includes(siteValueKey(v)))) return false;
     }
-    if (f.etd && etdState(s, today, done) !== f.etd) return false;
+    if (f.etd === "risk" ? !atRisk(s) : f.etd && etdState(s, today, done) !== f.etd) return false;
     if (f.asana === "wtgs" && !(s.live.match !== "ambiguous" && s.live.wtgs > 0)) return false;
     if (f.asana === "none" && !(s.live.match !== "ambiguous" && s.live.wtgs === 0)) return false;
     if (f.asana === "pick" && s.live.match !== "ambiguous") return false;

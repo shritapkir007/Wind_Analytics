@@ -367,6 +367,25 @@ export const asanaDefects = pgTable(
 );
 
 /** Open tasks of the Asana boards with the fields the explorer filters on (replaced on each sync). */
+/**
+ * WTG tasks that left the Wind Analysis Pipeline board (moved to Complete, so no longer read) and
+ * did not go to Quality Issues: finished that day (decision 9 Dec 2026). Recorded by each sync from
+ * the previous open set, so a site's own pace can be measured for the priority-site forecast.
+ */
+export const asanaDone = pgTable(
+  "asana_done",
+  {
+    gid: text("gid").primaryKey(),
+    site: text("site"),
+    inspectionType: text("inspection_type"),
+    client: text("client"),
+    wtg: text("wtg"),
+    doneOn: d("done_on").notNull(),
+    capturedAt: ts("captured_at").notNull(),
+  },
+  (t) => [index("asana_done_site_idx").on(t.site, t.doneOn)],
+);
+
 export const asanaTasks = pgTable(
   "asana_tasks",
   {

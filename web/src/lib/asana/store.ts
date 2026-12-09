@@ -5,6 +5,7 @@ import { nowIso, todayIST } from "../config";
 import { TRACKERS } from "../pipeline";
 import { DEFECT_BOARDS, EXPLORER_BOARDS, countStages, toExplorerTask, toLoggedDefect } from "./boards";
 import { asanaConfigured, readAllBoards, readDefectBoard } from "./read";
+import { finishedSince } from "../forecast";
 
 /** The first Asana count after this time (IST) is kept as the morning count (it was compared with the old Inventory sheet). */
 export function morningReached(now = new Date(), at = process.env.ASANA_MORNING_AT ?? "09:30"): boolean {
@@ -44,6 +45,23 @@ export async function syncAsana(db: DB): Promise<{ read: number; inserted: numbe
         }),
       );
   });
+  // WTGs finished since the last sync (left the pipeline, not to Quality Issues), before the open
+  // tasks are replaced; both boards must have been read
+  if (boards.pipeline && boards.qi) {
+    const prev = await db
+      .select({ gid: schema.asanaTasks.gid, site: schema.asanaTasks.site, wtg: schema.asanaTasks.wtg, inspectionType: schema.asanaTasks.inspectionType, client: schema.asanaTasks.client })
+      .from(schema.asanaTasks)
+      .where(eq(schema.asanaTasks.board, "pipeline"));
+    const qi = boards.qi.map((t) => toExplorerTask("qi", t)).filter((r): r is NonNullable<typeof r> => r != null);
+    const done = prev.length ? finishedSince(prev, boards.pipeline.map((t) => t.gid).filter(Boolean) as string[], qi) : [];
+    if (done === null) errors.finished = "Finished WTGs: skipped this sync (over half the pipeline disappeared at once, likely a partial read)";
+    else {
+      if (done.length) await db.insert(schema.asanaDone).values(done.map((t) => ({ ...t, doneOn: today, capturedAt: at }))).onConflictDoNothing();
+      // tracking starts with the first sync that read both boards (kept, never moved)
+      await db.insert(schema.settings).values({ key: "asanaDoneSince", value: { date: today }, updatedBy: "Asana", updatedAt: at }).onConflictDoNothing();
+    }
+  }
+
   // explorer: open tasks with their fields, replaced board by board (boards that failed keep theirs)
   for (const b of EXPLORER_BOARDS) {
     const tasksOf = boards[b];

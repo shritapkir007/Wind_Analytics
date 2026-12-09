@@ -15,6 +15,7 @@ import { DefectsCard } from "@/components/defects-card";
 import { canApproveFor, getDataMode, whoAmI } from "@/lib/entry/store";
 import { FAMILIES } from "@/lib/processes";
 import { isDone } from "@/lib/pipeline";
+import { atRisk } from "@/lib/priority";
 import { teamOf, teamTree } from "@/lib/teams";
 import { FAMILY_COLOR, fmtNum, fmtPct, qs, type SP } from "@/lib/view";
 import { FilterBar } from "@/components/filter-bar";
@@ -117,6 +118,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     critical: crit?.asOf ? crit.total : null,
     sitesLate: openSites.filter((s) => s.etd && s.etd < today).length,
     sitesSoon: openSites.filter((s) => s.etd && s.etd >= today && s.etd <= addDays(today, 2)).length,
+    sitesAtRisk: openSites.filter((s) => atRisk(s)).length,
     criticalAlerts: openAlerts.filter((a) => a.severity === "critical").length,
     approvals: mode === "app" && user.role !== "viewer" ? pending : null,
     notLogged: { n: headcount(ds, lastWorkDay, scope).noOutputLogged, date: lastWorkDay },
@@ -264,6 +266,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     <span className="flex flex-col items-end gap-1">
                       <Badge tone={/hold/i.test(s.status) ? "warning" : "neutral"}>{s.status || "Open"}</Badge>
                       {s.etd && <span className={`text-[11.5px] ${late ? "font-medium text-critical" : soon ? "font-medium text-warning" : "text-muted"}`}>{late ? "overdue · " : ""}ETD {fmtDate(s.etd)}</span>}
+                      {s.forecast.finish && <span className={`text-[11.5px] ${s.forecast.state === "at_risk" ? "font-medium text-critical" : s.forecast.state === "on_track" ? "text-good" : "text-ink-2"}`} title={s.forecast.text}>est. {fmtDate(s.forecast.finish)}</span>}
+                      {atRisk(s) && s.forecast.state === "stalled" && <span className="text-[11.5px] font-medium text-warning" title={s.forecast.text}>nothing finished lately</span>}
                     </span>
                   </li>
                 );

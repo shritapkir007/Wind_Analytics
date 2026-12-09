@@ -1,7 +1,9 @@
 import "server-only";
-import { asc, desc, gte, inArray } from "drizzle-orm";
+import { asc, desc, eq, gt, gte, inArray } from "drizzle-orm";
 import { getDb, schema } from "../db";
 import { addDays } from "./dates";
+import { todayIST } from "../config";
+import { PACE_DAYS, forecastSite, type Forecast } from "../forecast";
 import { PIPELINE_TRACKERS, QUALITY_TRACKERS, isDone, type Tracker } from "../pipeline";
 import { distinctSites, siteCounts, type SiteCounts, type SiteTask } from "../priority";
 import { buildSiteDirectory, prioritySiteLinks, type DirScope, type DirSite, type PriorityLinks } from "../site-directory";
@@ -110,7 +112,7 @@ export async function asanaReadStatus(today: string): Promise<{ lastRead: string
 }
 
 /** live.asanaRead: false until a sync has stored open Asana tasks (then nothing is "ready to close"). */
-export type PrioritySite = typeof schema.prioritySites.$inferSelect & { live: SiteCounts & { asanaRead: boolean }; links: PriorityLinks };
+export type PrioritySite = typeof schema.prioritySites.$inferSelect & { live: SiteCounts & { asanaRead: boolean }; links: PriorityLinks; forecast: Forecast };
 
 /** Open Asana tasks (pipeline + Quality Issues boards) with a site, for the priority-site counts. */
 async function siteTasks() {
@@ -145,11 +147,19 @@ export async function prioritySites(): Promise<PrioritySite[]> {
 /** Priority sites and the Asana site names (for the lead's picker), from one read of the tasks. */
 export async function prioritySitesWithNames(): Promise<{ sites: PrioritySite[]; names: string[] }> {
   const db = await getDb();
-  const [list, tasks] = await Promise.all([db.select().from(schema.prioritySites).orderBy(asc(schema.prioritySites.sortOrder), desc(schema.prioritySites.updatedAt)), siteTasks()]);
+  const today = todayIST();
+  const [list, tasks, done, [since]] = await Promise.all([
+    db.select().from(schema.prioritySites).orderBy(asc(schema.prioritySites.sortOrder), desc(schema.prioritySites.updatedAt)),
+    siteTasks(),
+    db.select({ site: schema.asanaDone.site, inspectionType: schema.asanaDone.inspectionType, doneOn: schema.asanaDone.doneOn }).from(schema.asanaDone).where(gt(schema.asanaDone.doneOn, addDays(today, -PACE_DAYS - 1))),
+    db.select().from(schema.settings).where(eq(schema.settings.key, "asanaDoneSince")),
+  ]);
   const sites = distinctSites(tasks);
+  const sinceDay = (since?.value as { date?: string } | undefined)?.date ?? null;
   const rows = list.map((r) => {
     const live = liveCounts(r, tasks, sites);
-    return { ...r, live, links: prioritySiteLinks(live.asanaSite, r.inspectionType, tasks) };
+    const forecast = isDone(r.status) ? forecastSite({ asanaSite: null, remaining: 0, etd: null, today, done: [], since: null }) : forecastSite({ asanaSite: live.match === "ambiguous" ? null : live.asanaSite, type: r.inspectionType, remaining: live.wtgs + live.qi, etd: r.etd, today, done, since: sinceDay });
+    return { ...r, live, links: prioritySiteLinks(live.asanaSite, r.inspectionType, tasks), forecast };
   });
   const sorted = rows.sort((a, b) => Number(isDone(a.status)) - Number(isDone(b.status)) || (a.etd ?? "9999").localeCompare(b.etd ?? "9999") || a.sortOrder - b.sortOrder);
   return { sites: sorted, names: sites };
