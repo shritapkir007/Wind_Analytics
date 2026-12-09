@@ -4,7 +4,8 @@ import { getDb, schema } from "@/lib/db";
 import { ALERT_KINDS, getProcessTargets, getSettings } from "@/lib/domain/settings";
 import { getDataset } from "@/lib/domain/dataset";
 import { Badge, Card, CardBody, CardHeader, PageHeader, input } from "@/components/ui";
-import { AddUser, RoleSelect, SettingsForm } from "@/components/admin-client";
+import { AddUser, PageAccessForm, RoleSelect, SettingsForm } from "@/components/admin-client";
+import { getPageAccess } from "@/lib/domain/page-access";
 import { ALLOWED_DOMAIN } from "@/lib/config";
 import { getDataMode } from "@/lib/entry/store";
 import { BackToSheetsSwitch, GoLiveSwitch, HolidayManager, ProcessTargetsForm } from "@/components/entry/forms";
@@ -40,7 +41,7 @@ export default async function Settings() {
   const users = await db.select().from(schema.users).orderBy(desc(schema.users.lastLogin));
   const fieldset = admin ? "" : "pointer-events-none opacity-70";
   const mode = await getDataMode();
-  const [holidays, pt, asanaOwner] = await Promise.all([db.select().from(schema.holidays).orderBy(schema.holidays.date), getProcessTargets(), can(user, "manager") ? asanaTokenOwner() : Promise.resolve(null)]);
+  const [holidays, pt, asanaOwner, pageAccess] = await Promise.all([db.select().from(schema.holidays).orderBy(schema.holidays.date), getProcessTargets(), can(user, "manager") ? asanaTokenOwner() : Promise.resolve(null), getPageAccess()]);
   // what the app depends on, and where one person is the only way in (managers and admins)
   const ownership = can(user, "manager")
     ? ownershipChecks({
@@ -245,6 +246,15 @@ export default async function Settings() {
           </CardBody>
         </Card>
       </div>
+      <Card className="mt-6" id="page-access">
+        <CardHeader
+          title="Page access"
+          subtitle={admin ? "Tick which roles can open each page. Hidden pages leave the sidebar and quick links, and their address shows “no access”. Admins always see everything." : "Which roles can open each page. Only admins can change this."}
+        />
+        <CardBody>
+          <PageAccessForm access={pageAccess} editable={admin} />
+        </CardBody>
+      </Card>
     </div>
   );
 }

@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import { after } from "next/server";
 import { count, desc, eq, isNull } from "drizzle-orm";
 import { Shell } from "@/components/shell";
+import { getPageAccess } from "@/lib/domain/page-access";
+import { openHrefs } from "@/lib/page-access";
 import { currentUser } from "@/auth";
 import { getDb, schema, withDbTimeout } from "@/lib/db";
 import { canApproveFor, getDataMode, whoAmI } from "@/lib/entry/store";
@@ -26,7 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     db.select().from(schema.syncRuns).orderBy(desc(schema.syncRuns.id)).limit(10),
     db.select({ n: count() }).from(schema.alerts).where(isNull(schema.alerts.resolvedAt)),
   ]), "loading the sync status");
-  const mode = await getDataMode(db);
+  const [mode, access] = await Promise.all([getDataMode(db), getPageAccess()]);
   let pending = 0;
   if (mode === "app" && user.role !== "viewer") {
     const me = await whoAmI(user);
@@ -67,7 +69,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       : { ...sync, watch };
   return (
     <Suspense fallback={<p className="p-8 text-center text-[13px] text-muted">Loading Wind Ops…</p>}>
-      <Shell user={user} sync={status} alertCount={Number(alerts?.n ?? 0)} nav={{ mode, role: user.role, pending }}>
+      <Shell user={user} sync={status} alertCount={Number(alerts?.n ?? 0)} nav={{ mode, role: user.role, pending, pages: openHrefs(access, user.role) }}>
         {children}
       </Shell>
     </Suspense>

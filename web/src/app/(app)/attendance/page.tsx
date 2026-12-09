@@ -25,6 +25,7 @@ import {
 } from "@/lib/domain/metrics";
 import { fmtDate, fmtMonth, fmtRange, monthEnd, monthStart, diffDays } from "@/lib/domain/dates";
 import { fmtNum, fmtPct, qs, type SP } from "@/lib/view";
+import { requirePageAccess } from "@/lib/page-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,8 @@ const LEAVE_TYPES = ["EL", "CL", "WL", "PL", "EL CF", "Comp Off"];
 const LEAVE_COLORS = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)", "var(--s6)"];
 
 export default async function Attendance({ searchParams }: { searchParams: Promise<SP> }) {
+  const denied = await requirePageAccess("attendance");
+  if (denied) return denied;
   const { ds, sp, v, filter, barProps } = await loadPage(searchParams);
   const scope = { section: v.section, employee: v.employee };
   const people = employeesInScope(ds, scope).sort((a, b) => teamOf(a.section).order - teamOf(b.section).order || a.name.localeCompare(b.name));

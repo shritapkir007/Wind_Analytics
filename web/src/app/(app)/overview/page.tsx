@@ -25,9 +25,12 @@ import { FAMILY_COLOR, fmtNum, fmtPct, qs, STREAM_COLOR, type SP } from "@/lib/v
 import { getDb, schema } from "@/lib/db";
 
 import { teamTree } from "@/lib/teams";
+import { requirePageAccess } from "@/lib/page-guard";
 export const dynamic = "force-dynamic";
 
 export default async function Overview({ searchParams }: { searchParams: Promise<SP> }) {
+  const denied = await requirePageAccess("overview");
+  if (denied) return denied;
   const { ds, sp, v, filter, barProps, hasData } = await loadPage(searchParams);
   const today = ds.today;
   const scope = { section: v.section, employee: v.employee };

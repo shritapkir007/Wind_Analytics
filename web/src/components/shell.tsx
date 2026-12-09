@@ -33,7 +33,9 @@ import {
 } from "lucide-react";
 
 type NavItem = { href: string; label: string; icon: typeof LayoutDashboard; show?: (n: NavInfo) => boolean };
-export type NavInfo = { mode: "sheets" | "app"; role: string; pending: number };
+/** pages: the hrefs this user may open (Settings → Page access); undefined = all. */
+export type NavInfo = { mode: "sheets" | "app"; role: string; pending: number; pages?: string[] };
+const visible = (nav: NavInfo) => (n: NavItem) => (!n.show || n.show(nav)) && (!nav.pages || nav.pages.includes(n.href));
 const RANKS: Record<string, number> = { viewer: 0, lead: 1, manager: 2, admin: 3 };
 const atLeast = (n: NavInfo, r: string) => (RANKS[n.role] ?? 0) >= RANKS[r];
 
@@ -72,7 +74,7 @@ function NavLinks({ collapsed, alertCount, nav, onNavigate }: { collapsed: boole
   }
   const q = keep.toString();
   const isActive = (href: string) => path === href || path.startsWith(`${href}/`);
-  const more = MORE.filter((n) => !n.show || n.show(nav));
+  const more = MORE.filter(visible(nav));
   const inMore = more.some((m) => isActive(m.href));
   const [openMore, setOpenMore] = useState(false);
   useEffect(() => {
@@ -113,7 +115,7 @@ function NavLinks({ collapsed, alertCount, nav, onNavigate }: { collapsed: boole
   };
   return (
     <nav aria-label="Main" className="flex flex-col gap-0.5 px-2">
-      {NAV.filter((n) => !n.show || n.show(nav)).map(item)}
+      {NAV.filter(visible(nav)).map(item)}
       <button
         type="button"
         onClick={toggleMore}

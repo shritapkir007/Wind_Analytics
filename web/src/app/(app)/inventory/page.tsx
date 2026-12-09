@@ -7,10 +7,13 @@ import { requireAppModePage } from "@/lib/entry/page-guard";
 import { fmtNum, type SP } from "@/lib/view";
 import { Card, CardBody, CardHeader, PageHeader, Table, td, th } from "@/components/ui";
 import { InventoryForm, type InventoryRow } from "@/components/entry/forms";
+import { requirePageAccess } from "@/lib/page-guard";
 
 export const dynamic = "force-dynamic";
 
 export default async function Inventory({ searchParams }: { searchParams: Promise<SP> }) {
+  const denied = await requirePageAccess("inventory");
+  if (denied) return denied;
   const guard = await requireAppModePage("Inventory");
   if (guard) return guard;
   if (!can(await currentUser(), "lead")) return <div className="fade-in"><PageHeader title="Inventory" subtitle="Only team leads, managers and admins record inventory." /></div>;

@@ -16,6 +16,7 @@ import { Badge, Card, CardBody, CardHeader, Empty, PageHeader } from "@/componen
 import { DataTable } from "@/components/data-table";
 import { SyncButtons } from "@/components/admin-client";
 import { getDataset } from "@/lib/domain/dataset";
+import { requirePageAccess } from "@/lib/page-guard";
 
 export const dynamic = "force-dynamic";
 // Server actions on this page can run a full sheet sync (Sync now, Switch back to Google Sheets).
@@ -89,6 +90,8 @@ async function InAppSources({ allowed }: { allowed: boolean }) {
 }
 
 export default async function DataSources() {
+  const denied = await requirePageAccess("data-sources");
+  if (denied) return denied;
   const user = await currentUser();
   if ((await getDataMode()) === "app") return <InAppSources allowed={can(user, "manager")} />;
   const db = await getDb();

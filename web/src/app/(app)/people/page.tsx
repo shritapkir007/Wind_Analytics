@@ -8,10 +8,13 @@ import { teamLabel, teamOf } from "@/lib/teams";
 import type { SP } from "@/lib/view";
 import { Badge, Card, CardBody, CardHeader, PageHeader, Table, td, th } from "@/components/ui";
 import { EmployeeForm } from "@/components/entry/forms";
+import { requirePageAccess } from "@/lib/page-guard";
 
 export const dynamic = "force-dynamic";
 
 export default async function People({ searchParams }: { searchParams: Promise<SP> }) {
+  const denied = await requirePageAccess("people");
+  if (denied) return denied;
   const user = await currentUser();
   if (!can(user, "manager")) return <div className="fade-in"><PageHeader title="People & Teams" subtitle="Only managers and admins manage the roster." /></div>;
   const sp = await searchParams;

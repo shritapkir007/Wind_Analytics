@@ -10,6 +10,7 @@ import { Card, CardBody, CardHeader, Empty, KpiCard, PageHeader } from "@/compon
 import { DataTable } from "@/components/data-table";
 import { AutoSubmitForm } from "@/components/auto-submit";
 import { MultiSelect } from "@/components/multi-select";
+import { requirePageAccess } from "@/lib/page-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,8 @@ const stageLabel = (t: string | null, s: string | null) => (!t || !s ? "—" : s
 const show = (k: FilterKey, v: string) => (k === "board" ? (BOARD_LABEL[v] ?? v) : k === "tracker" ? trackerLabel(v) : k === "stage" ? (v === "_raised" ? "not in active work" : v.replace(/_/g, " ")) : v);
 
 export default async function AsanaExplorer({ searchParams }: { searchParams: Promise<SP> }) {
+  const denied = await requirePageAccess("asana");
+  if (denied) return denied;
   const sp = await searchParams;
   const one = (k: string) => (typeof sp[k] === "string" && sp[k] ? (sp[k] as string) : undefined);
   const raisedParam = one("raised");

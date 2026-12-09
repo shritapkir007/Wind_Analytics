@@ -9,9 +9,12 @@ import { Scale } from "lucide-react";
 import { FormulaCard } from "@/components/formula-card";
 
 import { teamLabel } from "@/lib/teams";
+import { requirePageAccess } from "@/lib/page-guard";
 export const dynamic = "force-dynamic";
 
 export default async function Employees({ searchParams }: { searchParams: Promise<SP> }) {
+  const denied = await requirePageAccess("employees");
+  if (denied) return denied;
   const { ds, sp, v, filter, barProps } = await loadPage(searchParams);
   const perf = teamPerformance(ds, filter);
   const openTasks = new Map<string, { open: number; overdue: number }>();

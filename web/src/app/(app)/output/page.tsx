@@ -19,6 +19,7 @@ import { addDays, diffDays, fmtDate, fmtMonth, fmtRange } from "@/lib/domain/dat
 import { FAMILIES } from "@/lib/processes";
 import { FAMILY_COLOR, fmtNum, fmtPct, qs, STREAM_COLOR, type SP } from "@/lib/view";
 import type { Stream } from "@/lib/types";
+import { requirePageAccess } from "@/lib/page-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,8 @@ const NOTE_FLAGS: [RegExp, string][] = [
 ];
 
 export default async function Output({ searchParams }: { searchParams: Promise<SP> }) {
+  const denied = await requirePageAccess("output");
+  if (denied) return denied;
   const { ds, sp, v, filter, barProps } = await loadPage(searchParams);
   const cmp = comparisonPeriod(ds, filter);
   const out = outputSummary(ds, filter);

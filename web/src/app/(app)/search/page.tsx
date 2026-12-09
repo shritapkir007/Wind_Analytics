@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { getDataset } from "@/lib/domain/dataset";
+import { currentUser } from "@/auth";
+import { getPageAccess } from "@/lib/domain/page-access";
+import { canOpen } from "@/lib/page-access";
 import { Badge, Card, CardBody, CardHeader, Empty, PageHeader } from "@/components/ui";
 import { fmtDate } from "@/lib/domain/dates";
 import { parseDayFirst } from "@/lib/sheets/normalize";
@@ -12,17 +15,27 @@ export const dynamic = "force-dynamic";
 export default async function Search({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const q = String((Array.isArray(sp.q) ? sp.q[0] : sp.q) ?? "").trim();
-  const ds = await getDataset();
+  const [ds, user, access] = await Promise.all([getDataset(), currentUser(), getPageAccess()]);
+  // only results from pages this user may open (Settings → Page access)
+  const may = (id: string) => canOpen(access, user.role, id);
   const ql = q.toLowerCase();
   const has = (s: string | null | undefined) => Boolean(s && s.toLowerCase().includes(ql));
 
-  const people = q ? ds.employees.filter((e) => has(e.name) || has(e.email) || has(e.employeeCode) || has(e.role) || has(teamLabel(e.section))).slice(0, 30) : [];
+  const people = q && may("employees") ? ds.employees.filter((e) => has(e.name) || has(e.email) || has(e.employeeCode) || has(e.role) || has(teamLabel(e.section))).slice(0, 30) : [];
   const taskId = ql.match(/^tsk-?0*(\d+)$/)?.[1];
-  const tasks = q ? ds.tasks.filter((t) => (taskId ? String(t.id) === taskId : has(t.title) || has(t.project) || has(t.description) || has(t.process))).slice(0, 30) : [];
-  const leave = q ? ds.leave.filter((l) => l.workflowId === q || has(l.leaveType) && q.length >= 2 && l.leaveType.toLowerCase() === ql).slice(0, 50) : [];
-  const procs = q ? [...ds.processes.values()].filter((p) => has(p.label) || has(p.column) || has(p.family)) : [];
-  const date = q ? parseDayFirst(q) ?? (/^\d{4}-\d{2}-\d{2}$/.test(q) ? q : null) : null;
-  const statusMatch = q ? ds.tasks.filter((t) => t.status.toLowerCase() === ql || (ql === "overdue" && isOverdue(t, ds.today))) : [];
+  const tasks = q && may("tasks") ? ds.tasks.filter((t) => (taskId ? String(t.id) === taskId : has(t.title) || has(t.project) || has(t.description) || has(t.process))).slice(0, 30) : [];
+  const leave = q && may("employees") ? ds.leave.filter((l) => l.workflowId === q || has(l.leaveType) && q.length >= 2 && l.leaveType.toLowerCase() === ql).slice(0, 50) : [];
+  const procs = q && may("output") ? [...ds.processes.values()].filter((p) => has(p.label) || has(p.column) || has(p.family)) : [];
+  const day = q ? parseDayFirst(q) ?? (/^\d{4}-\d{2}-\d{2}$/.test(q) ? q : null) : null;
+  const dayLinks = day
+    ? [
+        { id: "reports", href: `/reports?kind=daily&date=${day}`, label: "Daily report" },
+        { id: "attendance", href: `/attendance?preset=custom&from=${day}&to=${day}`, label: "Attendance that day" },
+        { id: "output", href: `/output?preset=custom&from=${day}&to=${day}`, label: "Output that day" },
+      ].filter((l) => may(l.id))
+    : [];
+  const date = dayLinks.length ? day : null;
+  const statusMatch = q && may("tasks") ? ds.tasks.filter((t) => t.status.toLowerCase() === ql || (ql === "overdue" && isOverdue(t, ds.today))) : [];
   const total = people.length + tasks.length + leave.length + procs.length + (date ? 1 : 0) + statusMatch.length;
 
   return (
@@ -40,9 +53,9 @@ export default async function Search({ searchParams }: { searchParams: Promise<S
           <Card>
             <CardHeader title={`Date · ${fmtDate(date, true)}`} />
             <CardBody className="flex flex-wrap gap-2 text-[13px]">
-              <Link className="font-medium text-accent hover:underline" href={`/reports?kind=daily&date=${date}`}>Daily report</Link>
-              <Link className="font-medium text-accent hover:underline" href={`/attendance?preset=custom&from=${date}&to=${date}`}>Attendance that day</Link>
-              <Link className="font-medium text-accent hover:underline" href={`/output?preset=custom&from=${date}&to=${date}`}>Output that day</Link>
+              {dayLinks.map((l) => (
+                <Link key={l.id} className="font-medium text-accent hover:underline" href={l.href}>{l.label}</Link>
+              ))}
             </CardBody>
           </Card>
         )}

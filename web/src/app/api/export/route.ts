@@ -3,6 +3,8 @@ import ExcelJS from "exceljs";
 import { jsPDF } from "jspdf";
 import { autoTable } from "jspdf-autotable";
 import { currentUser } from "@/auth";
+import { getPageAccess } from "@/lib/domain/page-access";
+import { canOpen } from "@/lib/page-access";
 import { getDataset } from "@/lib/domain/dataset";
 import { reportRange, type Report, type ReportKind, type ReportKpi } from "@/lib/domain/reports";
 import { buildFullReport } from "@/lib/domain/report-full";
@@ -132,7 +134,8 @@ function toPdf(r: Report) {
 }
 
 export async function GET(req: NextRequest) {
-  await currentUser();
+  const [user, access] = await Promise.all([currentUser(), getPageAccess()]);
+  if (!canOpen(access, user.role, "reports")) return NextResponse.json({ error: "Your role does not have access to Reports" }, { status: 403 });
   const sp = Object.fromEntries(req.nextUrl.searchParams.entries());
   const ds = await getDataset();
   const kind = (["daily", "weekly", "monthly", "custom"].includes(sp.kind) ? sp.kind : "daily") as ReportKind;

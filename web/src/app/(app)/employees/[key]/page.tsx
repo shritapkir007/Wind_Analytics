@@ -14,9 +14,12 @@ import { FAMILIES } from "@/lib/processes";
 import { FAMILY_COLOR, fmtNum, fmtPct, qs, type SP } from "@/lib/view";
 
 import { teamLabel } from "@/lib/teams";
+import { requirePageAccess } from "@/lib/page-guard";
 export const dynamic = "force-dynamic";
 
 export default async function Profile({ params, searchParams }: { params: Promise<{ key: string }>; searchParams: Promise<SP> }) {
+  const denied = await requirePageAccess("employees");
+  if (denied) return denied;
   const { key: raw } = await params;
   const key = decodeURIComponent(raw);
   const { ds, sp, v, filter, barProps } = await loadPage(searchParams);

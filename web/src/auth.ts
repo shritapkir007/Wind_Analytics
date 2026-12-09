@@ -60,7 +60,8 @@ export interface CurrentUser {
 }
 
 export async function currentUser(): Promise<CurrentUser> {
-  if (devBypass) return { email: process.env.DEV_USER_EMAIL ?? "dev@localhost", name: "Developer", role: "admin" };
+  // local only (devBypass is never on in production); DEV_USER_ROLE tries the app as another role
+  if (devBypass) return { email: process.env.DEV_USER_EMAIL ?? "dev@localhost", name: "Developer", role: (process.env.DEV_USER_ROLE as Role) in RANK ? (process.env.DEV_USER_ROLE as Role) : "admin" };
   const s = await auth();
   if (!s?.user?.email) redirect("/login");
   return { email: s.user.email, name: s.user.name ?? s.user.email, role: ((s.user as { role?: Role }).role ?? "viewer") as Role };
