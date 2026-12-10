@@ -428,3 +428,19 @@ a.hero-stat:hover {
 }
 :root[data-theme="dark"] .logo-on-light { display: none; }
 :root[data-theme="dark"] .logo-on-dark { display: block; }
+
+/* tables that scroll in a box: a scrollbar you can see and grab */
+.table-scroll {
+  scrollbar-width: auto;
+  scrollbar-color: color-mix(in srgb, var(--ink) 35%, transparent) color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.table-scroll::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.table-scroll::-webkit-scrollbar-track {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.table-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ink) 35%, transparent);
+}

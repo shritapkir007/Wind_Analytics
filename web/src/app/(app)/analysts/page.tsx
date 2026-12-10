@@ -256,7 +256,8 @@ export default async function Analysts({ searchParams }: { searchParams: Promise
                   <DataTable
                     key="analyst"
                     filename="analyst-workload"
-                    pageSize={30}
+                    pageSize={200}
+                    maxHeight="65vh"
                     columns={[
                       { key: "name", header: "Analyst" },
                       { key: "stage", header: "Stage" },
@@ -296,7 +297,8 @@ export default async function Analysts({ searchParams }: { searchParams: Promise
                   <DataTable
                     key="tasks"
                     filename="analyst-tasks"
-                    pageSize={25}
+                    pageSize={200}
+                    maxHeight="65vh"
                     initialSort={{ key: "due" }}
                     columns={[
                       { key: "wtg", header: "WTG (Asana)" },
@@ -331,7 +333,8 @@ export default async function Analysts({ searchParams }: { searchParams: Promise
                   <DataTable
                     key="unassigned"
                     filename="ready-unassigned"
-                    pageSize={25}
+                    pageSize={200}
+                    maxHeight="65vh"
                     columns={[
                       { key: "wtg", header: "WTG (Asana)" },
                       { key: "stage", header: "Stage" },
