@@ -312,3 +312,79 @@ export function toExplorerTask(board: string, t: OpenTask): ExplorerTask | null 
     createdOn: t.createdAt ? istDate(t.createdAt) : null,
   };
 }
+
+// ---------------------------------------------------------------------------------------------
+// Stage boards: every WTG task has Prescreen / Analysis / FQC subtasks, each living in its own
+// board. The subtask's assignee is the analyst doing that stage (decision 10 Dec 2026; the
+// "Analyst Assigned" field is not used: it usually holds the previous stage's person).
+
+export type Stage = "prescreen" | "analysis" | "fqc";
+
+export const STAGE_BOARDS: { id: Stage; label: string; project: string }[] = [
+  { id: "prescreen", label: "Prescreen - Wind", project: "1209964707152152" },
+  { id: "analysis", label: "Analysis - Wind", project: "1209964707152155" },
+  { id: "fqc", label: "FQC - Wind", project: "1209964707152158" },
+];
+
+export const STAGE_CF = {
+  status: "1209981608738450", // Subtask Status - Wind
+  assignedDate: "1208622485145355", // Task Assigned Date
+  inspectionType: CF.inspectionType,
+  team: CF.analysisTeam,
+} as const;
+
+export interface RawStageTask {
+  gid: string;
+  completed?: boolean;
+  completed_at?: string | null;
+  created_at?: string;
+  due_on?: string | null;
+  assignee?: { name?: string; email?: string } | null;
+  parent?: { gid: string; name?: string } | null;
+  memberships?: { project?: { gid: string }; section?: { name: string } }[];
+  custom_fields?: { gid: string; display_value: string | null }[];
+}
+
+export interface StageTask {
+  gid: string;
+  stage: Stage;
+  parentGid: string | null;
+  wtgName: string | null;
+  inspectionType: string | null;
+  team: string | null;
+  section: string | null;
+  status: string | null;
+  assignee: string | null;
+  assigneeEmail: string | null;
+  assignedOn: string | null;
+  createdOn: string | null;
+  dueOn: string | null;
+  completed: boolean;
+  completedAt: string | null;
+  completedOn: string | null;
+}
+
+export function toStageTask(stage: Stage, project: string, t: RawStageTask): StageTask {
+  const f = Object.fromEntries((t.custom_fields ?? []).map((c) => [c.gid, c.display_value?.trim() || null]));
+  const clean = (s: string | null | undefined) => (s ? s.replace(/\s+/g, " ").trim() || null : null);
+  const day = (v: string | null | undefined) => (v && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null);
+  const completed = Boolean(t.completed);
+  return {
+    gid: t.gid,
+    stage,
+    parentGid: t.parent?.gid ?? null,
+    wtgName: clean(t.parent?.name),
+    inspectionType: f[STAGE_CF.inspectionType] ?? null,
+    team: f[STAGE_CF.team] ?? null,
+    section: t.memberships?.find((m) => m.project?.gid === project)?.section?.name ?? null,
+    status: f[STAGE_CF.status] ?? null,
+    assignee: clean(t.assignee?.name),
+    assigneeEmail: t.assignee?.email?.trim().toLowerCase() || null,
+    assignedOn: day(f[STAGE_CF.assignedDate]),
+    createdOn: t.created_at ? istDate(t.created_at) : null,
+    dueOn: day(t.due_on),
+    completed,
+    completedAt: completed && t.completed_at ? t.completed_at : null,
+    completedOn: completed && t.completed_at ? istDate(t.completed_at) : null,
+  };
+}

@@ -30,6 +30,7 @@ export const PAGES: PageSpec[] = [
   { id: "approvals", href: "/approvals", label: "Approvals", group: "Main", floor: "lead", note: "Leads and up; only with in-app data entry" },
   { id: "inventory", href: "/inventory", label: "Inventory", group: "Main", floor: "lead", note: "Leads and up; only with in-app data entry" },
   { id: "priority", href: "/priority", label: "Sites", group: "Main", floor: "viewer" },
+  { id: "analysts", href: "/analysts", label: "Analysts", group: "Main", floor: "viewer", note: "Who has which WTG in Asana" },
   { id: "reports", href: "/reports", label: "Reports", group: "Main", floor: "viewer", note: "Also the report downloads" },
   { id: "alerts", href: "/alerts", label: "Alerts", group: "Main", floor: "viewer" },
   { id: "settings", href: "/settings", label: "Settings", group: "Main", floor: "viewer", locked: true, note: "Always open: only admins can change anything" },

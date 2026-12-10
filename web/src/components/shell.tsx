@@ -29,6 +29,7 @@ import {
   Settings,
   Sun,
   Users,
+  UserCheck,
   X,
 } from "lucide-react";
 
@@ -46,6 +47,7 @@ const NAV: NavItem[] = [
   { href: "/approvals", label: "Approvals", icon: CheckCheck, show: (n) => n.mode === "app" && atLeast(n, "lead") },
   { href: "/inventory", label: "Inventory", icon: Boxes, show: (n) => n.mode === "app" && atLeast(n, "lead") },
   { href: "/priority", label: "Sites", icon: Flag },
+  { href: "/analysts", label: "Analysts", icon: UserCheck },
   { href: "/reports", label: "Reports", icon: BarChart3 },
   { href: "/alerts", label: "Alerts", icon: Bell },
   { href: "/settings", label: "Settings", icon: Settings },

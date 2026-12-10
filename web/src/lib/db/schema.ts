@@ -372,6 +372,35 @@ export const asanaDefects = pgTable(
  * did not go to Quality Issues: finished that day (decision 9 Dec 2026). Recorded by each sync from
  * the previous open set, so a site's own pace can be measured for the priority-site forecast.
  */
+/**
+ * Stage subtasks (Prescreen / Analysis / FQC) of the WTG tasks, from the "… - Wind" stage boards.
+ * The subtask's assignee is the analyst (decision 10 Dec 2026). Open ones and those completed in the
+ * last ~120 days are kept; refreshed incrementally on every sync.
+ */
+export const asanaStageTasks = pgTable(
+  "asana_stage_tasks",
+  {
+    gid: text("gid").primaryKey(),
+    stage: text("stage").notNull(), // prescreen | analysis | fqc
+    parentGid: text("parent_gid"),
+    wtgName: text("wtg_name"), // the parent task's name, e.g. "Los Teros - AE30 - 38184054"
+    inspectionType: text("inspection_type"),
+    team: text("team"), // Analysis Team_W
+    section: text("section"),
+    status: text("status"), // Subtask Status - Wind
+    assignee: text("assignee"),
+    assigneeEmail: text("assignee_email"),
+    assignedOn: d("assigned_on"), // Task Assigned Date
+    createdOn: d("created_on"),
+    dueOn: d("due_on"),
+    completed: boolean("completed").notNull().default(false),
+    completedAt: ts("completed_at"),
+    completedOn: d("completed_on"), // IST date
+    syncedAt: ts("synced_at").notNull(),
+  },
+  (t) => [index("asana_stage_done_idx").on(t.completedOn), index("asana_stage_open_idx").on(t.completed, t.stage)],
+);
+
 export const asanaDone = pgTable(
   "asana_done",
   {

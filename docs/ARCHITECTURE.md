@@ -408,6 +408,30 @@ Access for co-leads and managers, and handing the app over: [`HANDOVER.md`](HAND
 Step-by-step setup is in [`web/README.md`](../web/README.md): a Google Cloud project (service
 account + OAuth client), a Supabase project and a Vercel project.
 
+## 10b. Assigned analysts (decision 10 Dec 2026)
+
+Every WTG task on the Wind Analysis Pipeline has three stage subtasks, **Prescreen, Analysis and
+FQC**, each living in its own board ("Prescreen - Wind", "Analysis - Wind", "FQC - Wind"). The
+**subtask's assignee is the analyst** for that stage. The "Analyst Assigned" field is not used: it
+usually holds the previous stage's person.
+
+* **Sync** (`lib/asana/stage-store.ts`, part of every Asana sync): reads what changed since the last
+  read (incl. completions), and every open subtask every 2 hours so deleted or moved ones disappear.
+  The first read takes the last 14 days. Completed subtasks are kept 120 days. Table
+  `asana_stage_tasks`; state in settings `asanaStages` (`trackedFrom` = first complete day).
+* **Matching**: Asana email = roster email, else a name only one roster person has; anyone else
+  shows as "Not on the roster" (only without a team/person filter).
+* **Analysts page** (`/analysts`, `lib/analysts.ts`):
+  * Live workload: open assigned subtasks per person and stage, in progress, priority, on hold / QI,
+    past the customer date (the subtask's due date), oldest Task Assigned Date. "Ready, unassigned"
+    = Active section, no assignee, not Accurance.
+  * Completed per day / per analyst in the period.
+  * **Asana vs User Input**: completions vs logged quantity per person and work type
+    (Ext_Prescreen / Ext_Analysis / Ext_FQC; Int_Pre+Analysis and ZDT Prescreen+Analysis count one
+    per WTG per day; Int_FQC; ZDT FQC incl. pitch bearing). Flag: gap ≥ 2 WTGs and ≥ 20 %.
+  * Turnaround: Task Assigned Date → completion date, median days and same-day share.
+  * Period figures never start before `trackedFrom`, so missing history is never shown as a gap.
+
 ## 10a. Keeping pages fast (10 Dec 2026)
 
 On Vercel each copy of the app holds at most 3 database connections, so every extra round trip to

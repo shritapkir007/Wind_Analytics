@@ -6,6 +6,7 @@ import { TRACKERS } from "../pipeline";
 import { DEFECT_BOARDS, EXPLORER_BOARDS, countStages, toExplorerTask, toLoggedDefect } from "./boards";
 import { asanaConfigured, readAllBoards, readDefectBoard } from "./read";
 import { finishedSince } from "../forecast";
+import { syncStageBoards } from "./stage-store";
 
 /** The first Asana count after this time (IST) is kept as the morning count (it was compared with the old Inventory sheet). */
 export function morningReached(now = new Date(), at = process.env.ASANA_MORNING_AT ?? "09:30"): boolean {
@@ -88,6 +89,9 @@ export async function syncAsana(db: DB): Promise<{ read: number; inserted: numbe
       errors[`defects_${b.id}`] = `${b.id === "missed" ? "Master missed defects" : "Accurance missed defects"} (all tasks): ${(e as Error).message}`;
     }
   }
+  // stage subtasks (who is doing Prescreen / Analysis / FQC), read incrementally
+  const stages = await syncStageBoards(db);
+  Object.assign(errors, stages.errors);
   const err = Object.values(errors).join("; ");
-  return { read: tasks + defects, inserted: counts.length + defects, updated: 0, deleted: 0, ...(err ? { error: err } : {}) };
+  return { read: tasks + defects + stages.read, inserted: counts.length + defects, updated: 0, deleted: 0, ...(err ? { error: err } : {}) };
 }
