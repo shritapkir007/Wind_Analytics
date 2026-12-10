@@ -80,6 +80,7 @@ export function DataTable({
   initialSort,
   emptyText = "No records for the selected filters.",
   dense = false,
+  maxHeight,
 }: {
   columns: Col[];
   rows: Record<string, Cell>[];
@@ -89,6 +90,8 @@ export function DataTable({
   initialSort?: { key: string; desc?: boolean };
   emptyText?: string;
   dense?: boolean;
+  /** Scroll inside a box this tall (e.g. "65vh") with the header kept in view. */
+  maxHeight?: string;
 }) {
   const [sorting, setSorting] = useState<SortingState>(initialSort ? [{ id: initialSort.key, desc: Boolean(initialSort.desc) }] : []);
   const [q, setQ] = useState("");
@@ -158,7 +161,7 @@ export function DataTable({
           </button>
         </div>
       </div>
-      <div className="relative overflow-x-auto rounded-xl border border-line">
+      <div className={`relative rounded-xl border border-line ${maxHeight ? "table-scroll overflow-auto overscroll-contain" : "overflow-x-auto"}`} style={maxHeight ? { maxHeight } : undefined} tabIndex={maxHeight ? 0 : undefined} role={maxHeight ? "region" : undefined} aria-label={maxHeight ? "Scrollable table" : undefined}>
         <table className="w-full border-collapse text-left text-[13px]">
           <thead>
             {table.getHeaderGroups().map((hg) => (
@@ -167,7 +170,7 @@ export function DataTable({
                   const col = columns.find((c) => c.key === h.id)!;
                   const dir = h.column.getIsSorted();
                   return (
-                    <th key={h.id} scope="col" style={{ width: col.width }} className={`border-b border-line bg-surface-2 px-3 py-2 text-[12px] font-medium whitespace-nowrap text-ink-2 ${col.align === "right" ? "text-right" : ""} ${col.hideOnMobile ? "hidden md:table-cell" : ""}`}>
+                    <th key={h.id} scope="col" style={{ width: col.width }} className={`border-b border-line bg-surface-2 px-3 py-2 ${maxHeight ? "sticky top-0 z-10" : ""} text-[12px] font-medium whitespace-nowrap text-ink-2 ${col.align === "right" ? "text-right" : ""} ${col.hideOnMobile ? "hidden md:table-cell" : ""}`}>
                       <button type="button" onClick={h.column.getToggleSortingHandler()} className={`inline-flex items-center gap-1 hover:text-ink ${col.align === "right" ? "flex-row-reverse" : ""}`}>
                         {flexRender(h.column.columnDef.header, h.getContext())}
                         {dir === "asc" ? <ArrowUp size={12} /> : dir === "desc" ? <ArrowDown size={12} /> : null}
@@ -184,7 +187,7 @@ export function DataTable({
                 {r.getVisibleCells().map((c) => {
                   const col = columns.find((x) => x.key === c.column.id)!;
                   return (
-                    <td key={c.id} className={`border-b border-line px-3 ${pad} align-middle text-ink ${col.align === "right" ? "tnum text-right" : ""} ${col.hideOnMobile ? "hidden md:table-cell" : ""}`}>
+                    <td key={c.id} className={`border-b border-line px-3 ${pad} align-middle text-ink ${maxHeight ? "whitespace-nowrap" : ""} ${col.align === "right" ? "tnum text-right" : ""} ${col.hideOnMobile ? "hidden md:table-cell" : ""}`}>
                       {flexRender(c.column.columnDef.cell, c.getContext())}
                     </td>
                   );
