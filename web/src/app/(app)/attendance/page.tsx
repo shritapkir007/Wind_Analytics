@@ -45,7 +45,9 @@ export default async function Attendance({ searchParams }: { searchParams: Promi
   const status = dayStatus(ds, date, scope);
   const yesterday = dayStatus(ds, prev, scope);
 
-  const att = people.map((e) => ({ e, a: attendanceFor(ds, e.key, filter) }));
+  // a period wholly after today (e.g. Tomorrow) is shown as the plan from the calendar
+  const planned = v.from > ds.today;
+  const att = people.map((e) => ({ e, a: attendanceFor(ds, e.key, filter, { planned }) }));
   const sched = att.reduce((s, x) => s + x.a.scheduledDays, 0);
   const pres = att.reduce((s, x) => s + x.a.presentDays, 0);
   const cmp = comparisonPeriod(ds, filter);
@@ -112,8 +114,8 @@ export default async function Attendance({ searchParams }: { searchParams: Promi
         <KpiCard label={`Present · ${fmtDate(date)}`} value={fmtNum(hc.present, 1)} sub={`of ${hc.active} active · ${hc.wfh} WFH`} delta={{ ...change(hc.present, hcPrev.present), label: `vs ${fmtDate(prev)}` }} formula="Blank, Working or WFH = 1; half-day leave = 0.5 (Calendar View)." />
         <KpiCard label={`On leave · ${fmtDate(date)}`} value={fmtNum(hc.onLeave)} sub={`${hc.halfDay} half-day`} delta={{ ...change(hc.onLeave, hcPrev.onLeave), upIsGood: false, label: `vs ${fmtDate(prev)}` }} />
         <KpiCard label={`Absent · ${fmtDate(date)}`} value={fmtNum(hc.absent)} tone={hc.absent ? "warning" : "default"} sub={hc.unplannedLeave ? `LoP only · ${hc.unplannedLeave} on unplanned leave` : "LoP in Calendar View"} formula="People marked LoP in Calendar View. Unplanned leave counts as leave (shown with an Unplanned tag), not absence." />
-        <KpiCard label="Attendance rate" value={fmtPct(sched ? (pres / sched) * 100 : null, 1)} sub={`${fmtNum(pres, 1)} of ${fmtNum(sched)} scheduled person-days`} delta={{ ...change(sched ? (pres / sched) * 100 : null, sPrev ? (pPrev / sPrev) * 100 : null), label: `vs ${fmtRange(cmp.from, cmp.to)}`, suffix: " pts" }} formula="Σ presence ÷ scheduled days (days that are not Week Off or Public Holiday), up to today." />
-        <KpiCard label="Leave days taken" value={fmtNum(leaveDays, 1)} sub={fmtRange(v.from, v.to)} delta={{ ...change(leaveDays, leaveDaysPrev), upIsGood: false, label: vsCmp }} formula="Counted from Calendar View codes (half day = 0.5), not from request date ranges." />
+        <KpiCard label={planned ? "Planned attendance" : "Attendance rate"} value={fmtPct(sched ? (pres / sched) * 100 : null, 1)} sub={`${fmtNum(pres, 1)} of ${fmtNum(sched)} scheduled person-days`} delta={{ ...change(sched ? (pres / sched) * 100 : null, sPrev ? (pPrev / sPrev) * 100 : null), label: `vs ${fmtRange(cmp.from, cmp.to)}`, suffix: " pts" }} formula={planned ? "Planned presence ÷ scheduled days, from the calendar as it stands (approved leave already in it)." : "Σ presence ÷ scheduled days (days that are not Week Off or Public Holiday), up to today."} />
+        <KpiCard label={planned ? "Leave days planned" : "Leave days taken"} value={fmtNum(leaveDays, 1)} sub={fmtRange(v.from, v.to)} delta={{ ...change(leaveDays, leaveDaysPrev), upIsGood: false, label: vsCmp }} formula="Counted from Calendar View codes (half day = 0.5), not from request date ranges." />
         <KpiCard label="Leave requests in period" value={fmtNum(requests.length)} sub={`${requests.filter((r) => r.effective).length} approved & effective · ${requests.filter((r) => /unplanned/i.test(r.requestKind)).length} unplanned`} />
         <KpiCard label="Pending approval" value={fmtNum(pendingAll.length)} tone={pendingAll.length ? "warning" : "default"} sub="Leave Tracker, any date" href="#requests" />
         <KpiCard label="Upcoming leave · 30 days" value={fmtNum(upcoming.length)} sub={upcoming[0] ? `Next: ${ds.emp.get(upcoming[0].employeeKey)?.name ?? upcoming[0].employeeKey}, ${fmtDate(upcoming[0].startDate!)}` : "None scheduled"} href="#upcoming" />

@@ -158,7 +158,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <div className="relative mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
           <HeroStat label={day === today ? "Present today" : `Present ${fmtDate(day)}`} value={fmtNum(hc.present, 1)} sub={`of ${hc.active} · ${hc.wfh} WFH`} href={link(`/attendance${qs(sp)}`)} delta={delta(hc.present, hcPrev.present, { upIsGood: true, vs: vsDay })} />
           <HeroStat label="On leave" value={fmtNum(hc.onLeave)} sub={hc.unplannedLeave ? `${hc.unplannedLeave} unplanned` : "planned"} href={link(`/attendance${qs(sp)}`)} delta={delta(hc.onLeave, hcPrev.onLeave, { upIsGood: false, vs: vsDay })} />
-          <HeroStat label="Absent (LoP)" value={fmtNum(hc.absent)} sub={hc.noOutputLogged ? `${hc.noOutputLogged} not logged yet` : "everyone logged"} delta={delta(hc.absent, hcPrev.absent, { upIsGood: false, vs: vsDay, digits: 0 })} />
+          <HeroStat label="Absent (LoP)" value={fmtNum(hc.absent)} sub={day > today ? "planned" : hc.noOutputLogged ? `${hc.noOutputLogged} not logged yet` : "everyone logged"} delta={delta(hc.absent, hcPrev.absent, { upIsGood: false, vs: vsDay, digits: 0 })} />
           <HeroStat label="Productivity" value={fmtPct(totals.productivityPct)} sub={`${periodLabel} · ${fmtNum(totals.targetDays, 0)} target-days`} href={link(`/employees${qs(sp)}`)} delta={delta(totals.productivityPct, totalsPrev.productivityPct, { upIsGood: true, vs: fmtRange(cmp.from, cmp.to), pts: true, digits: 0 })} />
           <HeroStat label={`Output ${fmtDate(outDay)}`} value={fmtNum(dayOut.targetDays, 1)} sub={`target-days · ${dayOut.people} people`} href={link(`/output${qs(sp, { preset: "custom", from: outDay, to: outDay })}`)} delta={delta(dayOut.targetDays, dayOutPrev.targetDays, { upIsGood: true, vs: fmtDate(prevOutDay) })} />
           {mode === "app" && user.role !== "viewer" ? (
@@ -279,7 +279,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <Card className="xl:col-span-3">
           <CardHeader title="Work logged" subtitle={`${fmtDate(outDay, true)} · each process counted on its own`} actions={<Link href={`/output${qs(sp, { preset: "custom", from: outDay, to: outDay })}`} className="text-[12.5px] font-medium text-accent hover:underline">Log</Link>} />
           {processes.length === 0 ? (
-            <div className="p-4"><Empty title="Nothing logged yet today" /></div>
+            <div className="p-4"><Empty title={outDay > today ? "Nothing logged yet: this day is still ahead" : outDay === today ? "Nothing logged yet today" : "Nothing logged on this day"} /></div>
           ) : (
             <ul className="grid gap-2 px-5 pb-5 sm:grid-cols-2 lg:grid-cols-3">
               {processes.map(({ info, qty, people }) => (

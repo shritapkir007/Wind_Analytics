@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDataset, dayStatus, logsOccasionally, employeePerformance, headcount, outputSummary, processTargets, teamPerformance, teamTotals, deliverySummary, comparisonPeriod } from "@/lib/domain/metrics";
+import { attendanceFor, buildDataset, dayStatus, logsOccasionally, employeePerformance, headcount, outputSummary, processTargets, teamPerformance, teamTotals, deliverySummary, comparisonPeriod } from "@/lib/domain/metrics";
 import { classifyCode } from "@/lib/sheets/parsers/calendarView";
 import { addMonths, presetRange, previousPeriod, samePeriodLastMonth } from "@/lib/domain/dates";
 import type { CalendarDay, Employee, LeaveRequest, OutputSubmission, TargetRow } from "@/lib/types";
@@ -164,5 +164,19 @@ describe("Team Leads and Tech. Associates log output only now and then", () => {
     expect(employeePerformance(d2, T, F).productivityPct).toBeNull(); // never logged: no figure, not 0%
     expect(employeePerformance(d2, E, F).productiveDays).toBe(3);
     expect(teamTotals(d2, F).presentDays).toBe(1 + 0 + 3);
+  });
+});
+
+describe("Tomorrow", () => {
+  it("is the day after today", () => {
+    expect(presetRange("tomorrow", "2026-12-10")).toEqual({ from: "2026-12-11", to: "2026-12-11" });
+    expect(presetRange("tomorrow", "2026-12-31")).toEqual({ from: "2027-01-01", to: "2027-01-01" });
+  });
+  it("attendance totals stop at today unless asked for the plan", () => {
+    const fut = { from: "2026-01-07", to: "2026-01-07" };
+    const d1 = buildDataset({ today: "2026-01-06", employees: [emp(A)], submissions: [], calendar, leave: [], delivery: [], targets, overtime: [], references: [], tasks: [] });
+    expect(attendanceFor(d1, A, fut).scheduledDays).toBe(0);
+    expect(attendanceFor(d1, A, fut, { planned: true })).toMatchObject({ scheduledDays: 1, presentDays: 0.5, leaveDays: 0.5 });
+    expect(employeePerformance(d1, A, fut).productivityPct).toBeNull(); // never a fake 0 % for a day ahead
   });
 });

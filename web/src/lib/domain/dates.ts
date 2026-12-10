@@ -33,9 +33,10 @@ export function monthEnd(iso: string): string {
   return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
 }
 
-export type Preset = "today" | "yesterday" | "this_week" | "last_week" | "this_month" | "last_month" | "custom";
+export type Preset = "tomorrow" | "today" | "yesterday" | "this_week" | "last_week" | "this_month" | "last_month" | "custom";
 
 export const PRESET_LABELS: Record<Preset, string> = {
+  tomorrow: "Tomorrow",
   today: "Today",
   yesterday: "Yesterday",
   this_week: "This week",
@@ -47,6 +48,8 @@ export const PRESET_LABELS: Record<Preset, string> = {
 
 export function presetRange(p: Preset, today: string, custom?: { from?: string; to?: string }): { from: string; to: string } {
   switch (p) {
+    case "tomorrow":
+      return { from: addDays(today, 1), to: addDays(today, 1) };
     case "today":
       return { from: today, to: today };
     case "yesterday":

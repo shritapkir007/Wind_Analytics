@@ -5,6 +5,7 @@ import { useTransition } from "react";
 import { CalendarRange, Loader2, X } from "lucide-react";
 
 const PRESETS: [string, string][] = [
+  ["tomorrow", "Tomorrow"],
   ["today", "Today"],
   ["yesterday", "Yesterday"],
   ["this_week", "This week"],

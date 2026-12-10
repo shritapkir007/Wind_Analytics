@@ -322,6 +322,14 @@ scheduled, so Saturdays with a few people working are skipped). Daily / weekly /
 windows end at the latest working day that most present people have logged (people log at the
 end of their day). If the previous value is 0 the % is shown as "—".
 
+### 6.7a Looking ahead: the "Tomorrow" period
+
+The date filter offers **Tomorrow** (decision 10 Dec 2026) to plan the next day. Who is in, on
+leave or WFH comes straight from the calendar as it stands (approved leave is already there).
+On Attendance, a period wholly after today shows **Planned attendance** and **Leave days planned**
+(`attendanceFor(..., { planned: true })`). Everything else stops at today: productivity and
+output never count a day that hasn't happened, so they show "—" or 0, never a fake 0 %.
+
 ### 6.8 Overtime
 
 `Wind OT tracker 2026` rows are matched to people by Employee ID, then by name (Calendar View,

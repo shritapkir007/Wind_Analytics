@@ -193,9 +193,14 @@ export interface AttendanceSummary {
   byLeaveType: Record<string, number>;
 }
 
-export function attendanceFor(ds: Dataset, key: string, f: { from: string; to: string }): AttendanceSummary {
+/**
+ * Attendance over [from, to], up to today. With `planned`, days after today count too, read from
+ * the calendar as planned (leave already approved). Used only where a future period is shown as a
+ * plan (Attendance page); productivity never counts days that haven't happened.
+ */
+export function attendanceFor(ds: Dataset, key: string, f: { from: string; to: string }, o: { planned?: boolean } = {}): AttendanceSummary {
   const s: AttendanceSummary = { scheduledDays: 0, presentDays: 0, workDays: 0, trainingDays: 0, leaveDays: 0, wfhDays: 0, lopDays: 0, attendancePct: null, byLeaveType: {} };
-  const to = f.to < ds.today ? f.to : ds.today;
+  const to = o.planned || f.to < ds.today ? f.to : ds.today;
   for (const d of eachDay(f.from, to)) {
     const c = ds.calendar.get(`${key}|${d}`);
     if (!c || c.presence === null) continue;
