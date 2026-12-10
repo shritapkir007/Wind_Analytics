@@ -22,6 +22,8 @@ export interface StageRow {
   assignee: string | null;
   assigneeEmail: string | null;
   assignedOn: string | null;
+  /** When the subtask was created (IST date): how long unassigned work has waited. */
+  createdOn?: string | null;
   dueOn: string | null;
   completed: boolean;
   completedOn: string | null;
@@ -302,4 +304,77 @@ export function workloadLines(people: Workload[], today: string): WorkloadLine[]
     out.push(...[...lines.values()].sort((a, b) => STAGES.indexOf(a.stage) - STAGES.indexOf(b.stage) || b.open - a.open || a.inspectionType.localeCompare(b.inspectionType)));
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Work filters (Analysts page): stage, inspection type, client, analyst and search apply to every
+// view; status and due date only to open work.
+
+export interface ParentInfo {
+  client: string | null;
+  insightsUrl: string | null;
+}
+
+export interface WorkFilters {
+  stage?: Stage[];
+  type?: string[];
+  client?: string[];
+  analyst?: string[]; // Analyst.key
+  status?: StatusGroup[];
+  due?: "past" | "soon" | "none";
+  q?: string;
+}
+
+export const STATUS_LABEL: Record<StatusGroup, string> = { inProgress: "In progress", priority: "Priority", notStarted: "Not started", onHold: "On hold", qi: "Quality issue", other: "Other status" };
+export const NOT_SET = "Not set";
+const typeOf = (r: Pick<StageRow, "inspectionType">) => r.inspectionType?.trim() || NOT_SET;
+const clientOf = (r: StageRow, parents: Map<string, ParentInfo>) => (r.parentGid && parents.get(r.parentGid)?.client) || NOT_SET;
+/** Due within this many days counts as "due soon". */
+export const SOON_DAYS = 3;
+
+/** Filters that apply to every view (open work and completions alike). */
+export function matchesWork(r: StageRow, a: Analyst | null, f: WorkFilters, parents: Map<string, ParentInfo>): boolean {
+  if (f.stage?.length && !f.stage.includes(r.stage as Stage)) return false;
+  if (f.type?.length && !f.type.includes(typeOf(r))) return false;
+  if (f.client?.length && !f.client.includes(clientOf(r, parents))) return false;
+  if (f.analyst?.length && !(a && f.analyst.includes(a.key))) return false;
+  if (f.q) {
+    const q = f.q.toLowerCase();
+    const hay = [r.wtgName, r.assignee, a?.name, clientOf(r, parents), r.gid, r.parentGid].filter(Boolean).join(" ").toLowerCase();
+    if (!hay.includes(q)) return false;
+  }
+  return true;
+}
+
+/** Status and due-date filters, for open work only. */
+export function matchesOpen(r: StageRow, f: WorkFilters, today: string): boolean {
+  if (f.status?.length && !f.status.includes(statusGroup(r.status))) return false;
+  if (f.due === "past" && !(r.dueOn && r.dueOn < today)) return false;
+  if (f.due === "soon" && !(r.dueOn && r.dueOn >= today && diffDays(today, r.dueOn) <= SOON_DAYS)) return false;
+  if (f.due === "none" && r.dueOn) return false;
+  return true;
+}
+
+/** Ready to pick up: open, no assignee, in the stage board's Active section, not the Accurance vendor's. */
+export const isReadyUnassigned = (r: StageRow) => !r.completed && !r.assignee && !r.assigneeEmail && /^active$/i.test(r.section ?? "") && !isAccurance(r) && STAGES.includes(r.stage as Stage);
+
+/** Values (with counts) for the filter dropdowns, from open work and the period's completions. */
+export function filterOptions(rows: StageRow[], who: (r: StageRow) => Analyst | null, parents: Map<string, ParentInfo>) {
+  const count = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
+  const type = new Map<string, number>(), client = new Map<string, number>(), status = new Map<string, number>(), analyst = new Map<string, { name: string; n: number }>();
+  for (const r of rows) {
+    if (r.completed || !STAGES.includes(r.stage as Stage)) continue;
+    count(type, typeOf(r));
+    count(client, clientOf(r, parents));
+    count(status, statusGroup(r.status));
+    const a = who(r);
+    if (a) analyst.set(a.key, { name: a.name, n: (analyst.get(a.key)?.n ?? 0) + 1 });
+  }
+  const sorted = (m: Map<string, number>) => [...m].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).map(([key, n]) => ({ key, n }));
+  return {
+    type: sorted(type),
+    client: sorted(client),
+    status: (Object.keys(STATUS_LABEL) as StatusGroup[]).map((key) => ({ key, n: status.get(key) ?? 0 })).filter((o) => o.n),
+    analyst: [...analyst].sort((x, y) => x[1].name.localeCompare(y[1].name)).map(([key, v]) => ({ key, name: v.name, n: v.n })),
+  };
 }

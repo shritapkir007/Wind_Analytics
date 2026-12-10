@@ -427,6 +427,15 @@ usually holds the previous stage's person.
     in "Other status"; the statuses add up to Open), past the customer date (the subtask's due date),
     oldest Task Assigned Date, and the person's total. "Ready, unassigned"
     = Active section, no assignee, not Accurance.
+  * **Work filters** (address bar, several values each, combine with period / team / person):
+    stage, inspection type, client (from the WTG task on the pipeline), analyst, status group,
+    due date (past / within 3 days / none) and a search over WTG, analyst, client and Asana id.
+    Active filters show as removable chips. The KPI cards open the matching view.
+  * **Views**: By analyst (the Open count opens that person's tasks), Assigned tasks (one row per
+    open subtask with links to the WTG task and the subtask in Asana, and to Insights) and Ready,
+    unassigned (soonest due first, with the Asana link to assign it there). The app stays read-only.
+  * Completions and turnaround follow every work filter; the User Input check follows only stage,
+    type and analyst, because the sheet has no client or WTG.
   * Completed per day / per analyst in the period.
   * **Asana vs User Input**: completions vs logged quantity per person and work type
     (Ext_Prescreen / Ext_Analysis / Ext_FQC; Int_Pre+Analysis and ZDT Prescreen+Analysis count one

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analystMatcher, checkAgainstUserInput, completions, gapFlag, statusGroup, turnaround, workload, workloadLines, type StageRow } from "@/lib/analysts";
+import { analystMatcher, checkAgainstUserInput, completions, filterOptions, gapFlag, isReadyUnassigned, matchesOpen, matchesWork, statusGroup, turnaround, workload, workloadLines, type StageRow } from "@/lib/analysts";
 import type { Employee } from "@/lib/types";
 import { teamOf } from "@/lib/teams";
 
@@ -81,5 +81,35 @@ describe("assigned analysts", () => {
     ]);
     for (const l of lines) expect(l.inProgress + l.priority + l.notStarted + l.onHold + l.qi + l.other).toBe(l.open);
     expect([statusGroup(null), statusGroup("Not Started"), statusGroup("Awaiting data")]).toEqual(["notStarted", "notStarted", "other"]);
+  });
+});
+
+describe("analyst work filters", () => {
+  const parents = new Map([["W1", { client: "GE", insightsUrl: null }]]);
+  const r1 = row({ ...RAJ, stage: "fqc", inspectionType: "Blade Internal", parentGid: "W1", wtgName: "Torrent - A-014", status: "Priority", dueOn: "2026-12-09" });
+  const r2 = row({ assignee: "Asha Rao", stage: "prescreen", status: "On Hold", dueOn: "2026-12-12" });
+  const r3 = row({ stage: "analysis", dueOn: null });
+  it("stage / type / client / analyst / search apply to all work", () => {
+    expect(matchesWork(r1, who(r1), { stage: ["fqc"], type: ["Blade Internal"], client: ["GE"] }, parents)).toBe(true);
+    expect(matchesWork(r2, who(r2), { client: ["GE"] }, parents)).toBe(false);
+    expect(matchesWork(r2, who(r2), { client: ["Not set"] }, parents)).toBe(true);
+    expect(matchesWork(r1, who(r1), { analyst: ["raj@x.com"], q: "a-014" }, parents)).toBe(true);
+    expect(matchesWork(r1, who(r1), { q: "nordex" }, parents)).toBe(false);
+  });
+  it("status and due apply to open work", () => {
+    const today = "2026-12-10";
+    expect([r1, r2, r3].filter((r) => matchesOpen(r, { due: "past" }, today))).toEqual([r1]);
+    expect([r1, r2, r3].filter((r) => matchesOpen(r, { due: "soon" }, today))).toEqual([r2]);
+    expect([r1, r2, r3].filter((r) => matchesOpen(r, { due: "none" }, today))).toEqual([r3]);
+    expect([r1, r2, r3].filter((r) => matchesOpen(r, { status: ["onHold", "notStarted"] }, today))).toEqual([r2, r3]);
+  });
+  it("ready, unassigned: Active, no assignee, not Accurance", () => {
+    expect([r1, r3, row({ section: "Inactive" }), row({ team: "Accurance" })].filter(isReadyUnassigned)).toEqual([r3]);
+  });
+  it("options count open work", () => {
+    const o = filterOptions([r1, r2, r3, row({ ...RAJ, completed: true, completedOn: "2026-12-01" })], who, parents);
+    expect(o.client).toEqual([{ key: "Not set", n: 2 }, { key: "GE", n: 1 }]);
+    expect(o.analyst.map((a) => [a.name, a.n])).toEqual([["Asha Rao", 1], ["Raj Kumar", 1]]);
+    expect(o.status.map((s) => s.key)).toEqual(["priority", "notStarted", "onHold"]);
   });
 });
