@@ -124,7 +124,7 @@ export default async function Attendance({ searchParams }: { searchParams: Promi
           { t: "On leave", rows: group(["leave", "half_leave"]), tone: "warning" as const },
           { t: "Absent (LoP)", rows: group(["absent"]), tone: "critical" as const },
           { t: "Working from home", rows: group(["wfh"]), tone: "accent" as const },
-          { t: `No output logged · ${fmtDate(prev)}`, rows: yesterday.filter((r) => (r.day?.presence ?? 0) > 0 && !r.outputLogged), tone: "neutral" as const },
+          { t: `No output logged · ${fmtDate(prev)}`, rows: yesterday.filter((r) => (r.day?.presence ?? 0) > 0 && r.outputExpected && !r.outputLogged), tone: "neutral" as const },
         ].map((g) => (
           <Card key={g.t}>
             <CardHeader title={g.t} subtitle={`${g.rows.length} ${g.rows.length === 1 ? "person" : "people"}`} />

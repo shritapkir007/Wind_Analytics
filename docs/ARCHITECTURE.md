@@ -96,7 +96,7 @@ Comment from Calendar View, Zoho Applied ?, Manager's Note.
 | Output for an email not in `Calendar View` | kept, attributed to an "unmatched" employee | Data Quality → Unmatched people |
 | Repeat (email, Output_Date) in `User Input` | **first row kept, others quarantined** (never summed) | issue (error) |
 | Output logged on a non-present day (leave / week off / holiday) | kept, counted | issue (warning) "output on leave/off day" |
-| Present working day with no `User Input` row | not "absent" | "No output logged" list (warning) |
+| Present working day with no `User Input` row | not "absent" | "No output logged" list (warning); never for Team Leads / Tech. Associates |
 | Non-numeric value in a numeric process column | treated as 0 | issue (warning) with the raw value |
 | `Approval Status = Approved` but calendar status `Revert Leave` / "Leave Reverted" | **not** counted as leave | — |
 | Leave request with no matching calendar code (or vice versa) | — | issue (warning) "request/calendar mismatch" |
@@ -234,6 +234,12 @@ Notation: *d* = a date, *e* = employee, *p* = process. All periods are in IST.
 * **Productivity %(e, period)** = Σ_d target-days earned ÷ Σ_d presence_weight(e,d) × 100.
   The denominator is the present days from the calendar, so a present day with no output
   lowers productivity. Output on an off day still counts in the numerator and is flagged.
+* **Team Leads and Tech. Associates** (Calendar View role, decision 9 Dec 2026) lead, review and
+  support, and log output only now and then. For them the denominator is the present days **on
+  which they logged output**, so leading days don't count as zero-output days. Their output always
+  counts toward the team, attendance is unchanged, and someone who logged nothing shows no figure
+  (not 0 %). The rule follows the role (`logsOccasionally` in `metrics.ts`), so anyone who later
+  takes one of these roles is covered automatically.
 * **Target coverage %** = share of a person's raw output in processes that have a target. It is
   shown next to every productivity figure, so people doing mostly untargeted work (Pilot uploads,
   Critical Review…) aren't mis-ranked. Ranking uses only employees with coverage ≥ 70 % and ≥ 5 present days in the period (editable in Settings).
@@ -332,7 +338,7 @@ the profile page; output itself always comes from User Input, so overtime is nev
 | Unplanned absence | approved unplanned request or LoP today |
 | Low daily output | productivity for the day < 60 % on a present day |
 | Missed target (week) | weekly productivity < 80 % |
-| No output logged | present working day with no `User Input` row by 10:00 next day |
+| No output logged | present working day with no `User Input` row by 10:00 next day (not for Team Leads / Tech. Associates) |
 | Inventory rising | current inventory up > 15 % in 5 working days |
 | Quality issues high | open quality issues > configurable count |
 | Overdue task | due date passed |

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDataset, employeePerformance, headcount, outputSummary, processTargets, teamPerformance, teamTotals, deliverySummary, comparisonPeriod } from "@/lib/domain/metrics";
+import { buildDataset, dayStatus, logsOccasionally, employeePerformance, headcount, outputSummary, processTargets, teamPerformance, teamTotals, deliverySummary, comparisonPeriod } from "@/lib/domain/metrics";
 import { classifyCode } from "@/lib/sheets/parsers/calendarView";
 import { addMonths, presetRange, previousPeriod, samePeriodLastMonth } from "@/lib/domain/dates";
 import type { CalendarDay, Employee, LeaveRequest, OutputSubmission, TargetRow } from "@/lib/types";
@@ -130,5 +130,39 @@ describe("targets kept in the app (decision 26 Nov)", () => {
     // a process with its range cleared drops out of productivity
     const none = buildDataset({ today: "2026-01-08", employees: [], submissions: [], calendar: [], leave: [], delivery: [], targets, overtime: [], references: [], tasks: [], appTargets: { Ext_FQC: "" } });
     expect(none.processes.get("Ext_FQC")!.counts).toBe(false);
+  });
+});
+
+describe("Team Leads and Tech. Associates log output only now and then", () => {
+  const L = "lead@x.com", T = "ta@x.com", E = "eng@x.com";
+  const role = (k: string, r: string): Employee => ({ ...emp(k), role: r });
+  const days = ["2026-01-05", "2026-01-06", "2026-01-07"];
+  const cal = [L, T, E].flatMap((k) => days.map((d) => day(k, d, "")));
+  const subs = [sub(L, "2026-01-05", { Ext_FQC: 11 }), sub(E, "2026-01-05", { Ext_FQC: 11 }), sub(E, "2026-01-06", { Ext_FQC: 11 })];
+  const d2 = buildDataset({ today: "2026-01-08", employees: [role(L, "Team Lead"), role(T, " tech. associate "), role(E, "Engineer")], submissions: subs, calendar: cal, leave: [], delivery: [], targets, overtime: [], references: [], tasks: [] });
+
+  it("recognises the roles", () => {
+    expect(logsOccasionally({ role: "Team Lead" })).toBe(true);
+    expect(logsOccasionally({ role: "Tech. Associate" })).toBe(true);
+    expect(logsOccasionally({ role: "Tech Associate" })).toBe(true);
+    expect(logsOccasionally({ role: "Engineer" })).toBe(false);
+    expect(logsOccasionally({ role: "" })).toBe(false);
+  });
+  it("never flags them as no output logged; others still are", () => {
+    expect(headcount(d2, "2026-01-06").noOutputLogged).toBe(0); // lead + TA silent, engineer logged
+    expect(headcount(d2, "2026-01-07").noOutputLogged).toBe(1); // only the engineer counts
+    const st = dayStatus(d2, "2026-01-07");
+    expect(st.filter((r) => r.outputExpected && !r.outputLogged).map((r) => r.employee.key)).toEqual([E]);
+    expect(employeePerformance(d2, L, F).noOutputDays).toBe(0);
+    expect(employeePerformance(d2, E, F).noOutputDays).toBe(1);
+  });
+  it("productivity counts only the days they logged output; attendance unchanged", () => {
+    const l = employeePerformance(d2, L, F);
+    expect(l.attendance.presentDays).toBe(3);
+    expect(l.productiveDays).toBe(1);
+    expect(l.productivityPct).toBeCloseTo(100);
+    expect(employeePerformance(d2, T, F).productivityPct).toBeNull(); // never logged: no figure, not 0%
+    expect(employeePerformance(d2, E, F).productiveDays).toBe(3);
+    expect(teamTotals(d2, F).presentDays).toBe(1 + 0 + 3);
   });
 });
