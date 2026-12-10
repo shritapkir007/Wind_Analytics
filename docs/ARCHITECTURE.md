@@ -422,8 +422,10 @@ usually holds the previous stage's person.
 * **Matching**: Asana email = roster email, else a name only one roster person has; anyone else
   shows as "Not on the roster" (only without a team/person filter).
 * **Analysts page** (`/analysts`, `lib/analysts.ts`):
-  * Live workload: open assigned subtasks per person and stage, in progress, priority, on hold / QI,
-    past the customer date (the subtask's due date), oldest Task Assigned Date. "Ready, unassigned"
+  * Live workload: one row per person, stage and **inspection type**, so every status count belongs
+    to that work: in progress, priority, not started, on hold, quality issue (any other status shows
+    in "Other status"; the statuses add up to Open), past the customer date (the subtask's due date),
+    oldest Task Assigned Date, and the person's total. "Ready, unassigned"
     = Active section, no assignee, not Accurance.
   * Completed per day / per analyst in the period.
   * **Asana vs User Input**: completions vs logged quantity per person and work type

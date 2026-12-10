@@ -257,3 +257,49 @@ export function turnaround(rows: StageRow[], who: (r: StageRow) => Analyst | nul
     })
     .sort((x, y) => x.analyst.name.localeCompare(y.analyst.name) || STAGES.indexOf(x.stage) - STAGES.indexOf(y.stage));
 }
+
+// ---------------------------------------------------------------------------------------------
+// Workload lines: one row per analyst, stage and inspection type, so every status count belongs
+// to one kind of work (decision 10 Dec 2026)
+
+export type StatusGroup = "inProgress" | "priority" | "notStarted" | "onHold" | "qi" | "other";
+
+export function statusGroup(status: string | null): StatusGroup {
+  const s = (status ?? "").toLowerCase();
+  if (/in progress/.test(s)) return "inProgress";
+  if (/priority/.test(s)) return "priority";
+  if (/not started|^$/.test(s)) return "notStarted";
+  if (/hold/.test(s)) return "onHold";
+  if (/quality/.test(s)) return "qi";
+  return "other";
+}
+
+export interface WorkloadLine extends Record<StatusGroup, number> {
+  analyst: Analyst;
+  /** All open subtasks of this person (for ordering and the "Person total" column). */
+  personOpen: number;
+  stage: Stage;
+  inspectionType: string;
+  open: number;
+  overdue: number;
+  oldestAssigned: string | null;
+}
+
+export function workloadLines(people: Workload[], today: string): WorkloadLine[] {
+  const out: WorkloadLine[] = [];
+  for (const w of people) {
+    const lines = new Map<string, WorkloadLine>();
+    for (const r of w.tasks) {
+      const type = r.inspectionType?.trim() || "Not set";
+      const k = `${r.stage}|${type}`;
+      let l = lines.get(k);
+      if (!l) lines.set(k, (l = { analyst: w.analyst, personOpen: w.open, stage: r.stage as Stage, inspectionType: type, open: 0, inProgress: 0, priority: 0, notStarted: 0, onHold: 0, qi: 0, other: 0, overdue: 0, oldestAssigned: null }));
+      l.open++;
+      l[statusGroup(r.status)]++;
+      if (r.dueOn && r.dueOn < today) l.overdue++;
+      if (r.assignedOn && (!l.oldestAssigned || r.assignedOn < l.oldestAssigned)) l.oldestAssigned = r.assignedOn;
+    }
+    out.push(...[...lines.values()].sort((a, b) => STAGES.indexOf(a.stage) - STAGES.indexOf(b.stage) || b.open - a.open || a.inspectionType.localeCompare(b.inspectionType)));
+  }
+  return out;
+}

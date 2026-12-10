@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analystMatcher, checkAgainstUserInput, completions, gapFlag, turnaround, workload, type StageRow } from "@/lib/analysts";
+import { analystMatcher, checkAgainstUserInput, completions, gapFlag, statusGroup, turnaround, workload, workloadLines, type StageRow } from "@/lib/analysts";
 import type { Employee } from "@/lib/types";
 import { teamOf } from "@/lib/teams";
 
@@ -64,5 +64,22 @@ describe("assigned analysts", () => {
       row({ ...RAJ, completed: true, completedOn: "2026-12-05" }), // no assigned date: skipped
     ];
     expect(turnaround(rows, who, P)).toEqual([expect.objectContaining({ stage: "analysis", n: 3, medianDays: 2, sameDayPct: (1 / 3) * 100 })]);
+  });
+
+  it("workload lines: one row per stage and inspection type, statuses add up to open", () => {
+    const rows = [
+      row({ ...RAJ, stage: "prescreen", status: "In Progress", inspectionType: "Blade External" }),
+      row({ ...RAJ, stage: "prescreen", status: "On Hold", inspectionType: "Blade External", dueOn: "2026-12-01" }),
+      row({ ...RAJ, stage: "prescreen", status: "Priority", inspectionType: "Blade Internal" }),
+      row({ ...RAJ, stage: "fqc", status: "Quality Issue", inspectionType: null }),
+    ];
+    const lines = workloadLines(workload(rows, who, "2026-12-10").people, "2026-12-10");
+    expect(lines.map((l) => [l.stage, l.inspectionType, l.open, l.inProgress, l.priority, l.onHold, l.qi, l.overdue, l.personOpen])).toEqual([
+      ["prescreen", "Blade External", 2, 1, 0, 1, 0, 1, 4],
+      ["prescreen", "Blade Internal", 1, 0, 1, 0, 0, 0, 4],
+      ["fqc", "Not set", 1, 0, 0, 0, 1, 0, 4],
+    ]);
+    for (const l of lines) expect(l.inProgress + l.priority + l.notStarted + l.onHold + l.qi + l.other).toBe(l.open);
+    expect([statusGroup(null), statusGroup("Not Started"), statusGroup("Awaiting data")]).toEqual(["notStarted", "notStarted", "other"]);
   });
 });

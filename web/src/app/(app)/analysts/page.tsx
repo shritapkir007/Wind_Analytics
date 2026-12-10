@@ -5,7 +5,7 @@ import { DataTable } from "@/components/data-table";
 import { ColumnChart } from "@/components/charts";
 import { requirePageAccess } from "@/lib/page-guard";
 import { analystData } from "@/lib/domain/analysts";
-import { analystMatcher, checkAgainstUserInput, completions, completionsByDay, STAGE_LABEL, STAGES, turnaround, workload, type Analyst } from "@/lib/analysts";
+import { analystMatcher, checkAgainstUserInput, completions, completionsByDay, STAGE_LABEL, STAGES, turnaround, workload, workloadLines, type Analyst } from "@/lib/analysts";
 import { diffDays, eachDay, fmtDate, fmtRange } from "@/lib/domain/dates";
 import { teamLabel } from "@/lib/teams";
 import { fmtNum, fmtPct, qs, type SP } from "@/lib/view";
@@ -30,6 +30,7 @@ export default async function Analysts({ searchParams }: { searchParams: Promise
   const empty = from > to;
 
   const load = workload(rows, who, today, scope);
+  const lines = workloadLines(load.people, today);
   const done = empty ? [] : completions(rows, who, period, scope);
   const byDay = empty ? new Map() : completionsByDay(rows, who, period, scope);
   const check = empty ? [] : checkAgainstUserInput(rows, who, ds.submissions, period, scope);
@@ -78,40 +79,43 @@ export default async function Analysts({ searchParams }: { searchParams: Promise
           )}
 
           <Card className="mb-4">
-            <CardHeader title="Live workload" subtitle="Open subtasks assigned to each person right now (the period filter does not apply)" />
+            <CardHeader title="Live workload" subtitle="Open subtasks assigned right now, one row per person, stage and inspection type, so each status belongs to that work. The period filter does not apply; search narrows by name, stage or type." />
             <CardBody>
               {load.people.length ? (
                 <DataTable
                   filename="analyst-workload"
-                  pageSize={25}
-                  initialSort={{ key: "open", desc: true }}
+                  pageSize={30}
                   columns={[
                     { key: "name", header: "Analyst" },
-                    { key: "team", header: "Team", hideOnMobile: true },
-                    { key: "prescreen", header: "Prescreen", align: "right" },
-                    { key: "analysis", header: "Analysis", align: "right" },
-                    { key: "fqc", header: "FQC", align: "right" },
+                    { key: "stage", header: "Stage" },
+                    { key: "type", header: "Inspection type" },
                     { key: "open", header: "Open", align: "right" },
                     { key: "prog", header: "In progress", align: "right", hideOnMobile: true },
                     { key: "prio", header: "Priority", align: "right", hideOnMobile: true },
-                    { key: "blocked", header: "On hold / QI", align: "right", hideOnMobile: true },
+                    { key: "ns", header: "Not started", align: "right", hideOnMobile: true },
+                    { key: "hold", header: "On hold", align: "right", hideOnMobile: true },
+                    { key: "qi", header: "Quality issue", align: "right", hideOnMobile: true },
+                    ...(lines.some((l) => l.other) ? [{ key: "other", header: "Other status", align: "right" as const, hideOnMobile: true }] : []),
                     { key: "overdue", header: "Past due", align: "right" },
                     { key: "age", header: "Oldest assigned", align: "right", hideOnMobile: true },
+                    { key: "total", header: "Person total", align: "right", hideOnMobile: true },
                   ]}
-                  rows={load.people.map((w) => {
-                    const age = w.oldestAssigned ? diffDays(w.oldestAssigned, today) : null;
+                  rows={lines.map((l) => {
+                    const age = l.oldestAssigned ? diffDays(l.oldestAssigned, today) : null;
                     return {
-                      name: person(w.analyst),
-                      team: team(w.analyst),
-                      prescreen: w.byStage.prescreen,
-                      analysis: w.byStage.analysis,
-                      fqc: w.byStage.fqc,
-                      open: { v: w.open, label: String(w.open), badge: true, tone: w.open >= 15 ? "warning" : "muted" },
-                      prog: w.inProgress,
-                      prio: w.priority,
-                      blocked: { v: w.blocked, tone: w.blocked ? "warning" : undefined },
-                      overdue: { v: w.overdue, tone: w.overdue ? "critical" : undefined },
-                      age: { v: age, label: age == null ? "—" : age === 0 ? "today" : `${age} d (${fmtDate(w.oldestAssigned!)})`, tone: age != null && age > 3 ? "warning" : undefined },
+                      name: person(l.analyst),
+                      stage: STAGE_LABEL[l.stage],
+                      type: l.inspectionType,
+                      open: { v: l.open, label: String(l.open), badge: true, tone: l.open >= 15 ? "warning" : "muted" },
+                      prog: l.inProgress,
+                      prio: l.priority,
+                      ns: l.notStarted,
+                      hold: { v: l.onHold, tone: l.onHold ? "warning" : undefined },
+                      qi: { v: l.qi, tone: l.qi ? "warning" : undefined },
+                      other: l.other,
+                      overdue: { v: l.overdue, tone: l.overdue ? "critical" : undefined },
+                      age: { v: age, label: age == null ? "—" : age === 0 ? "today" : `${age} d (${fmtDate(l.oldestAssigned!)})`, tone: age != null && age > 3 ? "warning" : undefined },
+                      total: l.personOpen,
                     };
                   })}
                 />
