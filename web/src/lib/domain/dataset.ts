@@ -100,13 +100,16 @@ export async function loadTasks(): Promise<Task[]> {
  */
 export async function getDataset(): Promise<Dataset> {
   const today = todayIST();
-  const [runId, version, mode] = await withDbTimeout(Promise.all([latestGoodRunId(), getDataVersion(), getDataMode()]), "reading the sync status");
+  // One wave of round trips: the sync run, the settings table (once per render) and the tasks.
+  const [runId, version, mode, tasks, settings, pt] = await withDbTimeout(
+    Promise.all([latestGoodRunId(), getDataVersion(), getDataMode(), loadTasks(), getSettings(), getProcessTargets()]),
+    "reading the sync status",
+  );
   let c = g.__windData;
   if (!c || c.runId !== runId || c.version !== version || c.mode !== mode || c.today !== today) {
     if (!g.__windLoading) g.__windLoading = loadBase(runId, version, mode, today).finally(() => (g.__windLoading = undefined));
     c = g.__windData = await g.__windLoading;
   }
-  const [tasks, settings, pt] = await withDbTimeout(Promise.all([loadTasks(), getSettings(), getProcessTargets()]), "loading tasks and settings");
   RANKING_RULES.minCoveragePct = settings.ranking.minCoveragePct;
   RANKING_RULES.minPresentDays = settings.ranking.minPresentDays;
   return buildDataset({ ...c.base, today, tasks, appTargets: pt.targets });

@@ -1,7 +1,8 @@
-import Link from "next/link";
+import { LeaveCalendarGrid } from "./leave-calendar-grid";
+import { STATES, type CalendarRow } from "@/lib/calendar-states";
 import type { Dataset } from "@/lib/domain/metrics";
 import { isPendingLeave } from "@/lib/domain/metrics";
-import { eachDay, weekday } from "@/lib/domain/dates";
+import { eachDay } from "@/lib/domain/dates";
 import type { Employee } from "@/lib/types";
 
 export const CAL_LEGEND: { key: string; label: string; color: string; code: string }[] = [
@@ -15,7 +16,7 @@ export const CAL_LEGEND: { key: string; label: string; color: string; code: stri
   { key: "week_off", label: "Week off", color: "var(--cal-off)", code: "" },
   { key: "holiday", label: "Holiday", color: "var(--cal-holiday)", code: "H" },
 ];
-const BY_KEY = Object.fromEntries(CAL_LEGEND.map((l) => [l.key, l]));
+const LETTER: Record<string, string> = Object.fromEntries(Object.entries(STATES).map(([c, v]) => [v.key, c]));
 
 /**
  * People × days matrix for one month. Colours and a letter code (so state is never colour-only).
@@ -36,6 +37,17 @@ export function LeaveCalendar({ ds, people, from, to, linkQs }: { ds: Dataset; p
     if (c.category === "unknown") return "absent";
     return c.category;
   };
+  const rows: CalendarRow[] = people.map((e) => {
+    const t: Record<number, string> = {};
+    let str = "";
+    days.forEach((d, i) => {
+      const st = state(e.key, d);
+      str += (st && LETTER[st]) || ".";
+      const text = st === "pending" ? pending.get(`${e.key}|${d}`) : ds.calendar.get(`${e.key}|${d}`)?.rawCode;
+      if (text) t[i] = text;
+    });
+    return { name: e.name, href: `/employees/${encodeURIComponent(e.key)}${linkQs}`, s: str, t };
+  });
   return (
     <div>
       <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1.5" aria-label="Legend">
@@ -48,49 +60,7 @@ export function LeaveCalendar({ ds, people, from, to, linkQs }: { ds: Dataset; p
           </li>
         ))}
       </ul>
-      <div className="relative max-h-[560px] overflow-auto rounded-xl border border-line">
-        <table className="border-separate border-spacing-0 text-[11px]">
-          <thead>
-            <tr>
-              <th className="sticky top-0 left-0 z-20 min-w-[170px] border-b border-line bg-surface-2 px-3 py-1.5 text-left text-[12px] font-medium text-ink-2">Employee</th>
-              {days.map((d) => {
-                const wd = weekday(d);
-                return (
-                  <th key={d} className={`sticky top-0 z-10 min-w-[26px] border-b border-line bg-surface-2 px-0 py-1 text-center font-medium ${d === ds.today ? "text-accent" : wd === 0 || wd === 6 ? "text-muted" : "text-ink-2"}`}>
-                    <div>{Number(d.slice(8))}</div>
-                    <div className="text-[9.5px] font-normal">{"SMTWTFS"[wd]}</div>
-                  </th>
-                );
-              })}
-            </tr>
-          </thead>
-          <tbody>
-            {people.map((e) => (
-              <tr key={e.key}>
-                <th scope="row" className="sticky left-0 z-10 border-b border-line bg-surface px-3 py-1 text-left text-[12px] font-medium whitespace-nowrap text-ink">
-                  <Link href={`/employees/${encodeURIComponent(e.key)}${linkQs}`} className="hover:text-accent">
-                    {e.name}
-                  </Link>
-                </th>
-                {days.map((d) => {
-                  const st = state(e.key, d);
-                  const c = ds.calendar.get(`${e.key}|${d}`);
-                  const leg = st ? BY_KEY[st] : null;
-                  const title = `${e.name} · ${d} · ${st === "pending" ? `pending ${pending.get(`${e.key}|${d}`)} request` : c?.rawCode || (leg ? leg.label : "no record")}`;
-                  return (
-                    <td key={d} className={`border-b border-line p-[2px] ${d === ds.today ? "bg-accent-soft" : ""}`}>
-                      <span title={title} className="flex h-[22px] w-[22px] items-center justify-center rounded-[4px] text-[9.5px] font-semibold text-ink" style={{ background: leg?.color ?? "transparent", outline: leg ? undefined : "1px dashed var(--border-strong)" }}>
-                        {leg?.code}
-                        <span className="sr-only">{title}</span>
-                      </span>
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <LeaveCalendarGrid days={days} today={ds.today} rows={rows} />
     </div>
   );
 }

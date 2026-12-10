@@ -408,6 +408,24 @@ Access for co-leads and managers, and handing the app over: [`HANDOVER.md`](HAND
 Step-by-step setup is in [`web/README.md`](../web/README.md): a Google Cloud project (service
 account + OAuth client), a Supabase project and a Vercel project.
 
+## 10a. Keeping pages fast (10 Dec 2026)
+
+On Vercel each copy of the app holds at most 3 database connections, so every extra round trip to
+Supabase queues. Rules the code follows:
+
+* **Settings once per render**: `settingsSnapshot()` (`lib/db/settings-snapshot.ts`) reads the whole
+  small `settings` table once per page; `getSettings`, `getProcessTargets`, `getPageAccess`,
+  `getDataMode`, `getDataVersion` read from it. React's `cache` only memoises during a render, so
+  server actions and API routes still read fresh values after a save.
+* **One wave in `getDataset`**: sync run, settings and tasks are read together; the big tables are
+  read only when a newer sync or in-app write exists (in-memory cache per server copy).
+* **Asana counts once per render** (`asanaCountRows`), shared by the pipeline cards, their "raised"
+  figures and the quality panels.
+* **Compact payloads**: the leave calendar sends one letter per person-day and draws the grid in the
+  browser (`leave-calendar-grid.tsx`); the Attendance page went from ~650 KB to ~130 KB per change.
+
+Dashboard: 24 → 15 queries per load; Attendance: 12 → 6.
+
 ## 11. Deployment notes (learned while going live)
 
 * **Database connection:** use Supabase's **Session pooler** (port 5432). The Transaction pooler
