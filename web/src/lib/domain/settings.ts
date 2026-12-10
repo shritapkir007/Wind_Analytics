@@ -1,6 +1,6 @@
 import "server-only";
-import { eq } from "drizzle-orm";
 import { getDb, schema } from "../db";
+import { settingRow } from "../db/settings-snapshot";
 import { nowIso } from "../config";
 import { DEFAULT_PROCESS_TARGETS } from "../targets";
 
@@ -51,8 +51,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 };
 
 export async function getSettings(): Promise<AppSettings> {
-  const db = await getDb();
-  const [row] = await db.select().from(schema.settings).where(eq(schema.settings.key, "app"));
+  const row = await settingRow("app");
   const v = (row?.value ?? {}) as Partial<AppSettings>;
   return {
     thresholds: { ...DEFAULT_SETTINGS.thresholds, ...v.thresholds },
@@ -69,8 +68,7 @@ export async function getSettings(): Promise<AppSettings> {
 
 /** Productivity targets kept in the app (column → range); the built-in table until an admin saves. */
 export async function getProcessTargets(): Promise<{ targets: Record<string, string>; updatedBy: string | null; updatedAt: string | null }> {
-  const db = await getDb();
-  const [row] = await db.select().from(schema.settings).where(eq(schema.settings.key, "processTargets"));
+  const row = await settingRow("processTargets");
   const v = row?.value as { targets?: Record<string, string> } | undefined;
   return v?.targets ? { targets: v.targets, updatedBy: row!.updatedBy, updatedAt: row!.updatedAt } : { targets: DEFAULT_PROCESS_TARGETS, updatedBy: null, updatedAt: null };
 }

@@ -1,15 +1,13 @@
 import "server-only";
 import { cache } from "react";
-import { eq } from "drizzle-orm";
 import { getDb, schema } from "../db";
+import { settingRow } from "../db/settings-snapshot";
 import { nowIso } from "../config";
 import { resolveAccess, type PageAccess } from "../page-access";
 
 /** The page-access table an admin saved (or the defaults), once per request. */
 export const getPageAccess = cache(async (): Promise<PageAccess> => {
-  const db = await getDb();
-  const [row] = await db.select().from(schema.settings).where(eq(schema.settings.key, "pageAccess"));
-  return resolveAccess(row?.value);
+  return resolveAccess((await settingRow("pageAccess"))?.value);
 });
 
 export async function savePageAccess(access: PageAccess, by: string) {

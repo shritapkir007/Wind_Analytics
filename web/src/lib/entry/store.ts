@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { getDb, schema, type DB } from "../db";
+import { settingRow } from "../db/settings-snapshot";
 import { nowIso, todayIST } from "../config";
 import { addDays } from "../domain/dates";
 import { generateCalendar, type ApprovedRequest, type RosterPerson } from "../domain/calendar-engine";
@@ -13,8 +14,7 @@ import type { CurrentUser } from "@/auth";
 export type DataMode = "sheets" | "app";
 
 export async function getDataMode(db?: DB): Promise<DataMode> {
-  const d = db ?? (await getDb());
-  const [row] = await d.select().from(schema.settings).where(eq(schema.settings.key, "dataMode"));
+  const row = await settingRow("dataMode", db);
   return (row?.value as { mode?: DataMode } | undefined)?.mode === "app" ? "app" : "sheets";
 }
 
@@ -28,8 +28,7 @@ export async function setDataMode(mode: DataMode, by: string, db?: DB) {
 
 /** Incremented on every in-app write, so every server instance reloads the dashboards. */
 export async function getDataVersion(db?: DB): Promise<number> {
-  const d = db ?? (await getDb());
-  const [row] = await d.select().from(schema.settings).where(eq(schema.settings.key, "dataVersion"));
+  const row = await settingRow("dataVersion", db);
   return Number((row?.value as { v?: number } | undefined)?.v ?? 0);
 }
 

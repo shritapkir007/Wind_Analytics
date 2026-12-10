@@ -28,7 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     db.select().from(schema.syncRuns).orderBy(desc(schema.syncRuns.id)).limit(10),
     db.select({ n: count() }).from(schema.alerts).where(isNull(schema.alerts.resolvedAt)),
   ]), "loading the sync status");
-  const [mode, access] = await Promise.all([getDataMode(db), getPageAccess()]);
+  const [mode, access] = await Promise.all([getDataMode(), getPageAccess()]);
   let pending = 0;
   if (mode === "app" && user.role !== "viewer") {
     const me = await whoAmI(user);
