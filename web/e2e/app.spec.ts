@@ -12,7 +12,7 @@ async function noErrors(page: Page, path: string) {
   expect(errors, `console errors on ${path}`).toEqual([]);
 }
 
-const PAGES = ["/dashboard", "/asana", "/priority", "/overview", "/attendance", "/output", "/tasks", "/employees", "/reports", "/alerts", "/data-sources", "/settings", "/search?q=a"];
+const PAGES = ["/dashboard", "/asana", "/priority", "/analysts", "/overview", "/attendance", "/output", "/tasks", "/employees", "/reports", "/alerts", "/data-sources", "/settings", "/search?q=a"];
 
 test.describe("pages render without errors", () => {
   for (const p of PAGES) test(p, async ({ page }) => noErrors(page, p));
@@ -236,4 +236,11 @@ test("admins set page access per role in Settings; floors and always-open pages 
   await page.getByLabel("Viewer can open Overview").check();
   await page.getByRole("button", { name: "Save page access" }).click();
   await expect(page.getByText("Saved · applies on the next page load")).toBeVisible();
+});
+
+test("Analysts waits for Asana until the stage boards have been read", async ({ page }) => {
+  await page.goto("/analysts");
+  await expect(page.getByRole("heading", { name: "Assigned analysts" })).toBeVisible();
+  await expect(page.getByText("Waiting for Asana")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Analysts" }).first()).toBeVisible();
 });

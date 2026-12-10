@@ -36,6 +36,8 @@ beforeAll(() => {
     }
     const boardOf = u.searchParams.get("project");
     if (boardOf) {
+      // stage boards (Prescreen / Analysis / FQC - Wind): nothing assigned in this test
+      if (["1209964707152152", "1209964707152155", "1209964707152158"].includes(boardOf)) return Response.json({ data: [], next_page: null });
       // missed-defect boards: every task
       if (boardOf === "1212715159490708") return Response.json({ errors: [{ message: "Forbidden" }] }, { status: 403 });
       const data = [

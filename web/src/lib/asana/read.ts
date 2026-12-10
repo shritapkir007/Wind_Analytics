@@ -106,3 +106,14 @@ export async function readAllBoards(): Promise<{ boards: Record<string, OpenTask
 export async function readDefectBoard(b: import("./boards").DefectBoard): Promise<import("./boards").RawDefectTask[]> {
   return all(`/tasks?project=${b.project}&opt_fields=name,created_at,completed,assignee.name,memberships.project.gid,memberships.section.name,custom_fields.gid,custom_fields.display_value`);
 }
+
+const STAGE_FIELDS = "completed,completed_at,created_at,due_on,assignee.name,assignee.email,parent.gid,parent.name,memberships.project.gid,memberships.section.name,custom_fields.gid,custom_fields.display_value";
+
+/**
+ * Subtasks of one stage board: every open one (`open`), or every one changed since a time
+ * (`changedSince`, which includes those completed since then).
+ */
+export async function readStageBoard(project: string, q: { open: true } | { changedSince: string }): Promise<import("./boards").RawStageTask[]> {
+  const filter = "open" in q ? "completed_since=now" : `modified_since=${encodeURIComponent(q.changedSince)}`;
+  return all(`/tasks?project=${project}&${filter}&opt_fields=${STAGE_FIELDS}`);
+}
