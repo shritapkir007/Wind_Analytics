@@ -34,6 +34,9 @@ const SettingsForm = z.object({
   inventoryRiseDays: num(1, 60),
   qualityIssuesMax: num(0, 100000),
   noOutputGraceDays: num(0, 14),
+  analystOpenMax: num(1, 1000),
+  stuckDays: num(1, 60),
+  unassignedDueDays: num(0, 30),
   minCoveragePct: num(0, 100),
   minPresentDays: num(0, 31),
   selfEditDays: num(0, 60),
@@ -55,7 +58,7 @@ export async function updateSettings(_: { ok: boolean; error?: string }, fd: For
     const enabledAlerts = Object.fromEntries(Object.keys(ALERT_KINDS).map((k) => [k, fd.get(`alert_${k}`) === "on"]));
     await saveSettings(
       {
-        thresholds: { lowDailyProductivityPct: d.lowDailyProductivityPct, weeklyTargetPct: d.weeklyTargetPct, inventoryRisePct: d.inventoryRisePct, inventoryRiseDays: d.inventoryRiseDays, qualityIssuesMax: d.qualityIssuesMax, noOutputGraceDays: d.noOutputGraceDays },
+        thresholds: { lowDailyProductivityPct: d.lowDailyProductivityPct, weeklyTargetPct: d.weeklyTargetPct, inventoryRisePct: d.inventoryRisePct, inventoryRiseDays: d.inventoryRiseDays, qualityIssuesMax: d.qualityIssuesMax, noOutputGraceDays: d.noOutputGraceDays, analystOpenMax: d.analystOpenMax, stuckDays: d.stuckDays, unassignedDueDays: d.unassignedDueDays },
         ranking: { minCoveragePct: d.minCoveragePct, minPresentDays: d.minPresentDays },
         entry: { selfEditDays: d.selfEditDays, zohoLeaveUrl: d.zohoLeaveUrl },
         enabledAlerts,

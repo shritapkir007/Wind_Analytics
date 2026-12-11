@@ -78,4 +78,19 @@ describe("stage subtasks", () => {
     const [st] = await db.select().from(schema.settings).where(eq(schema.settings.key, "asanaStages"));
     expect(st.value).toMatchObject({ trackedFrom: "2026-11-26" }); // 14 days before the first read, kept
   });
+
+  it("status since: the day the app first saw the current status, kept while it stays", async () => {
+    const db = await getDb();
+    const day = (d: string) => new Date(`${d}T06:00:00Z`);
+    const since = async () => (await db.select().from(schema.asanaStageTasks).where(eq(schema.asanaStageTasks.gid, "50")))[0]?.statusSince;
+    changed = { [ANA]: [sub("50", ANA, { assignee: RAJ, status: "On Hold" })] };
+    open = {};
+    await syncStageBoards(db, day("2026-12-11")); // a full read with no open subtasks keeps the one just read as changed
+    expect(await since()).toBe("2026-12-11");
+    await syncStageBoards(db, day("2026-12-13")); // same status read again
+    expect(await since()).toBe("2026-12-11");
+    changed = { [ANA]: [sub("50", ANA, { assignee: RAJ, status: "Quality Issue" })] };
+    await syncStageBoards(db, day("2026-12-14"));
+    expect(await since()).toBe("2026-12-14");
+  });
 });

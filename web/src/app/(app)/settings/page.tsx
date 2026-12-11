@@ -69,6 +69,9 @@ export default async function Settings() {
                 <Num name="inventoryRiseDays" label="…over working days" value={s.thresholds.inventoryRiseDays} suffix="days" />
                 <Num name="qualityIssuesMax" label="Quality issues high above" value={s.thresholds.qualityIssuesMax} suffix="open QI per stream" />
                 <Num name="noOutputGraceDays" label="No-output grace period" value={s.thresholds.noOutputGraceDays} suffix="days" hint="Days to wait before flagging a missing User Input entry" />
+                <Num name="analystOpenMax" label="Analyst overloaded above" value={s.thresholds.analystOpenMax} suffix="open subtasks" hint="Assigned in Asana (Prescreen, Analysis, FQC)" />
+                <Num name="stuckDays" label="Work stuck after" value={s.thresholds.stuckDays} suffix="days" hint="On hold or Quality issue" />
+                <Num name="unassignedDueDays" label="Unassigned work due within" value={s.thresholds.unassignedDueDays} suffix="days" hint="Ready in Asana, nobody assigned" />
               </div>
             </CardBody>
           </Card>

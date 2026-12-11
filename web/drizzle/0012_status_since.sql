@@ -1,0 +1,1 @@
+ALTER TABLE "asana_stage_tasks" ADD COLUMN "status_since" date;

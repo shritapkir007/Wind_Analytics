@@ -41,12 +41,12 @@ export async function syncStageBoards(db: DB, now = new Date()): Promise<{ read:
         for (const t of changed) rows.set(t.gid, toStageTask(b.id, b.project, t));
         for (const t of open ?? []) if (!rows.has(t.gid)) rows.set(t.gid, toStageTask(b.id, b.project, t));
         read += rows.size;
-        await upsert(db, [...rows.values()], at);
+        await upsert(db, [...rows.values()], at, istDate(startedAt));
         // a full read knows every open subtask: stored open ones it did not see were deleted or moved
         if (open) {
-          const seen = open.map((t) => t.gid);
+          const seen = [...rows.keys()];
           const stillOpen = and(eq(schema.asanaStageTasks.stage, b.id), eq(schema.asanaStageTasks.completed, false));
-          await db.delete(schema.asanaStageTasks).where(seen.length ? and(stillOpen, notInArray(schema.asanaStageTasks.gid, [...seen, ...changed.map((t) => t.gid)])) : stillOpen);
+          await db.delete(schema.asanaStageTasks).where(seen.length ? and(stillOpen, notInArray(schema.asanaStageTasks.gid, seen)) : stillOpen);
         }
       } catch (e) {
         errors[`stage_${b.id}`] = `${b.label}: ${(e as Error).message}`;
@@ -65,13 +65,20 @@ export async function syncStageBoards(db: DB, now = new Date()): Promise<{ read:
   return { read, errors };
 }
 
-async function upsert(db: DB, rows: StageTask[], at: string) {
+/**
+ * Asana does not say when the status changed, so status_since is the day this app first saw the
+ * current status: kept while the status stays, reset when it changes.
+ */
+async function upsert(db: DB, rows: StageTask[], at: string, today: string) {
   const t = schema.asanaStageTasks;
   const cols = ["stage", "parentGid", "wtgName", "inspectionType", "team", "section", "status", "assignee", "assigneeEmail", "assignedOn", "createdOn", "dueOn", "completed", "completedAt", "completedOn", "syncedAt"] as const;
-  const set = Object.fromEntries(cols.map((c) => [c, sql.raw(`excluded."${t[c].name}"`)]));
+  const set = {
+    ...Object.fromEntries(cols.map((c) => [c, sql.raw(`excluded."${t[c].name}"`)])),
+    statusSince: sql.raw(`CASE WHEN "asana_stage_tasks"."status" IS DISTINCT FROM excluded."status" THEN excluded."status_since" ELSE COALESCE("asana_stage_tasks"."status_since", excluded."status_since") END`),
+  };
   for (let i = 0; i < rows.length; i += 500)
     await db
       .insert(t)
-      .values(rows.slice(i, i + 500).map((r) => ({ ...r, syncedAt: at })))
+      .values(rows.slice(i, i + 500).map((r) => ({ ...r, statusSince: today, syncedAt: at })))
       .onConflictDoUpdate({ target: t.gid, set });
 }

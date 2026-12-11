@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analystMatcher, checkAgainstUserInput, completions, filterOptions, gapFlag, isReadyUnassigned, matchesOpen, matchesWork, statusGroup, turnaround, workload, workloadLines, type StageRow } from "@/lib/analysts";
+import { analystMatcher, capacity, checkAgainstUserInput, stuckWork, suggestPickups, unassignedDue, type PersonDays, completions, filterOptions, gapFlag, isReadyUnassigned, matchesOpen, matchesWork, statusGroup, turnaround, workload, workloadLines, type StageRow } from "@/lib/analysts";
 import type { Employee } from "@/lib/types";
 import { teamOf } from "@/lib/teams";
 
@@ -111,5 +111,57 @@ describe("analyst work filters", () => {
     expect(o.client).toEqual([{ key: "Not set", n: 2 }, { key: "GE", n: 1 }]);
     expect(o.analyst.map((a) => [a.name, a.n])).toEqual([["Asha Rao", 1], ["Raj Kumar", 1]]);
     expect(o.status.map((s) => s.key)).toEqual(["priority", "notStarted", "onHold"]);
+  });
+});
+
+describe("workload alerts and capacity", () => {
+  const T = "2026-12-10";
+  it("stuck work: on hold or QI since at least N days, per person", () => {
+    const rows = [
+      row({ ...RAJ, status: "On Hold", statusSince: "2026-12-06" }),
+      row({ ...RAJ, status: "Quality Issue", statusSince: "2026-12-07" }),
+      row({ ...RAJ, status: "Quality Issue", statusSince: "2026-12-09" }), // only 1 day
+      row({ ...RAJ, status: "In Progress", statusSince: "2026-12-01" }),
+      row({ ...RAJ, status: "On Hold", statusSince: null }), // not seen yet
+    ];
+    const g = stuckWork(rows, who, T, 3);
+    expect(g).toHaveLength(1);
+    expect(g[0]).toMatchObject({ oldestSince: "2026-12-06" });
+    expect(g[0].tasks).toHaveLength(2);
+  });
+
+  it("unassigned due: ready and unassigned, late or due within N days, per stage", () => {
+    const rows = [row({ dueOn: "2026-12-09" }), row({ dueOn: "2026-12-12" }), row({ dueOn: "2026-12-20" }), row({ dueOn: "2026-12-09", ...RAJ }), row({ stage: "fqc", dueOn: "2026-12-10" })];
+    expect(unassignedDue(rows, T, 2)).toEqual([
+      { stage: "analysis", soon: 1, late: 1, firstDue: "2026-12-09" },
+      { stage: "fqc", soon: 1, late: 0, firstDue: "2026-12-10" },
+    ]);
+  });
+
+  it("capacity: pace per present day, days of work held, room; suggestions go to whoever has room and the skill", () => {
+    const days: Record<string, PersonDays> = {
+      "raj@x.com": { today: "Present", tomorrow: "Present", inToday: true, presentDays: 5 },
+      "asha@x.com": { today: "Leave", tomorrow: "Present", inToday: false, presentDays: 5 },
+    };
+    const W = { from: "2026-12-01", to: "2026-12-09" };
+    const done = (o: Partial<StageRow>) => row({ completed: true, completedOn: "2026-12-05", ...o });
+    const rows = [
+      ...Array.from({ length: 10 }, () => done(RAJ)), // 2 a day
+      row({ ...RAJ, status: "In Progress" }),
+      ...Array.from({ length: 5 }, () => done({ assignee: "Asha Rao" })),
+      row({ assignee: "Asha Rao" }),
+      row({ ...RAJ, completed: true, completedOn: "2026-11-01" }), // outside the window
+    ];
+    const cap = capacity(rows, who, (k) => days[k], W);
+    expect(cap.map((c) => [c.analyst.name, c.room, c.pace, c.daysHeld, c.open, c.done])).toEqual([
+      ["Raj Kumar", "room", 2, 0.5, 1, 10],
+      ["Asha Rao", "away", 1, 1, 1, 5],
+    ]);
+    const ready = [row({ dueOn: "2026-12-11" }), row({ dueOn: "2026-12-12" }), row({ dueOn: "2026-12-13" }), row({ dueOn: "2026-12-14" }), row({ stage: "fqc" })];
+    const s = suggestPickups(ready, cap);
+    // Raj holds 0.5 d; takes work until he would hold 2 d (open 4 at pace 2): three more; FQC is not his skill
+    expect([...s.values()].map((a) => a.name)).toEqual(["Raj Kumar", "Raj Kumar", "Raj Kumar"]);
+    expect(s.has(ready[4].gid)).toBe(false);
+    expect(cap[0].suggested).toBe(3);
   });
 });

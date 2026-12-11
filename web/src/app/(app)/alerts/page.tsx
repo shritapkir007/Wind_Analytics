@@ -15,7 +15,13 @@ export const dynamic = "force-dynamic";
 const ICON = { critical: ShieldAlert, warning: AlertTriangle, info: Info } as const;
 const ORDER = { critical: 0, warning: 1, info: 2 } as const;
 
-function subjectHref(a: { subjectType: string; subjectId: string | null }) {
+function subjectHref(a: { kind: string; subjectType: string; subjectId: string | null }) {
+  if (a.subjectType === "analyst" && a.subjectId) {
+    const q = new URLSearchParams({ view: "tasks", analyst: a.subjectId });
+    if (a.kind === "work_stuck") ["onHold", "qi"].forEach((x) => q.append("status", x));
+    return a.kind === "asana_input_gap" ? `/analysts?preset=last_week&analyst=${encodeURIComponent(a.subjectId)}#check` : `/analysts?${q}`;
+  }
+  if (a.subjectType === "stage" && a.subjectId) return `/analysts?view=unassigned&stage=${encodeURIComponent(a.subjectId)}`;
   if (a.subjectType === "employee" && a.subjectId) return `/employees/${encodeURIComponent(a.subjectId)}`;
   if (a.subjectType === "task") return "/tasks?view=overdue";
   if (a.subjectType === "stream") return "/output#deliveries";
