@@ -442,6 +442,22 @@ usually holds the previous stage's person.
     per WTG per day; Int_FQC; ZDT FQC incl. pitch bearing). Flag: gap ≥ 2 WTGs and ≥ 20 %.
   * Turnaround: Task Assigned Date → completion date, median days and same-day share.
   * Period figures never start before `trackedFrom`, so missing history is never shown as a gap.
+  * **Capacity** view (11 Dec 2026): per roster analyst, today's and tomorrow's attendance
+    (Calendar View), open work, Asana completions in the last 14 days (never before
+    `trackedFrom`), pace = completions per present day, days of work = open ÷ pace. Room: Away
+    today, Has room (< 1 day), Busy (< 2.5), Full, or No pace yet. "Could take" suggests who could
+    pick up each ready, unassigned subtask: in today, completed the same stage and inspection type
+    in the window, least work held, until they would hold 2 days. A hint only: assigning stays in Asana.
+* **Workload alerts** (11 Dec 2026, `computeAlerts` with the stored stage subtasks; thresholds in
+  Settings), one per person or stage, not per subtask:
+  * Analyst overloaded: more open assigned subtasks than `analystOpenMax` (25; critical at twice).
+  * Work stuck: On hold / Quality issue for `stuckDays` (3) or more. Asana keeps no status-change
+    date, so `status_since` is the day the app first saw the current status (reset when it
+    changes); the clock starts from the first sync after this change.
+  * Unassigned work due: ready, unassigned and due within `unassignedDueDays` (2) or late, per
+    stage (critical when any is late).
+  * Asana vs User Input gap: last full week, flagged gaps (info), only for weeks from `trackedFrom`.
+  * Each links to the Analysts page already filtered.
 
 ## 10a. Keeping pages fast (10 Dec 2026)
 

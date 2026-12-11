@@ -11,6 +11,10 @@ export interface AlertThresholds {
   inventoryRiseDays: number;
   qualityIssuesMax: number;
   noOutputGraceDays: number;
+  /** Asana workload alerts (11 Dec 2026). */
+  analystOpenMax: number;
+  stuckDays: number;
+  unassignedDueDays: number;
 }
 
 export interface AppSettings {
@@ -36,10 +40,14 @@ export const ALERT_KINDS: Record<string, { label: string; description: string }>
   overdue_task: { label: "Overdue task", description: "Task past its due date and not completed" },
   sync_failed: { label: "Data sync failure", description: "The latest sync failed or partially failed" },
   data_quality: { label: "Data-quality errors", description: "Error-level issues found in the latest sync" },
+  analyst_overloaded: { label: "Analyst overloaded", description: "More open Prescreen / Analysis / FQC subtasks assigned in Asana than the threshold" },
+  work_stuck: { label: "Work stuck", description: "Assigned subtasks On hold or with a Quality issue for longer than the threshold (counted from when the app first saw that status)" },
+  unassigned_due: { label: "Unassigned work due", description: "Ready, unassigned subtasks due within the threshold or already late, per stage" },
+  asana_input_gap: { label: "Asana vs User Input gap", description: "Last full week: Asana completions and the User Input quantity differ by at least 2 WTGs and 20 %" },
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  thresholds: { lowDailyProductivityPct: 60, weeklyTargetPct: 80, inventoryRisePct: 15, inventoryRiseDays: 5, qualityIssuesMax: 150, noOutputGraceDays: 1 },
+  thresholds: { lowDailyProductivityPct: 60, weeklyTargetPct: 80, inventoryRisePct: 15, inventoryRiseDays: 5, qualityIssuesMax: 150, noOutputGraceDays: 1, analystOpenMax: 25, stuckDays: 3, unassignedDueDays: 2 },
   enabledAlerts: Object.fromEntries(Object.keys(ALERT_KINDS).map((k) => [k, true])),
   ranking: { minCoveragePct: 70, minPresentDays: 5 },
   entry: { selfEditDays: 7, zohoLeaveUrl: "" },

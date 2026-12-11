@@ -19,6 +19,8 @@ export interface StageRow {
   team: string | null;
   section: string | null;
   status: string | null;
+  /** Day this app first saw the current status (Asana keeps no change date). */
+  statusSince?: string | null;
   assignee: string | null;
   assigneeEmail: string | null;
   assignedOn: string | null;
@@ -377,4 +379,154 @@ export function filterOptions(rows: StageRow[], who: (r: StageRow) => Analyst | 
     status: (Object.keys(STATUS_LABEL) as StatusGroup[]).map((key) => ({ key, n: status.get(key) ?? 0 })).filter((o) => o.n),
     analyst: [...analyst].sort((x, y) => x[1].name.localeCompare(y[1].name)).map(([key, v]) => ({ key, name: v.name, n: v.n })),
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Workload alerts (decision 11 Dec 2026): grouped per person or stage so a busy board does not
+// raise one alert per subtask.
+
+export interface StuckGroup {
+  analyst: Analyst;
+  tasks: StageRow[];
+  oldestSince: string;
+}
+
+/** Open assigned subtasks On hold or with a Quality issue for at least `days` days, per person. */
+export function stuckWork(rows: StageRow[], who: (r: StageRow) => Analyst | null, today: string, days: number): StuckGroup[] {
+  const out = new Map<string, StuckGroup>();
+  for (const r of rows) {
+    if (r.completed || !r.statusSince || !STAGES.includes(r.stage as Stage)) continue;
+    const g = statusGroup(r.status);
+    if (g !== "onHold" && g !== "qi") continue;
+    if (diffDays(r.statusSince, today) < days) continue;
+    const a = who(r);
+    if (!a) continue;
+    let s = out.get(a.key);
+    if (!s) out.set(a.key, (s = { analyst: a, tasks: [], oldestSince: r.statusSince }));
+    s.tasks.push(r);
+    if (r.statusSince < s.oldestSince) s.oldestSince = r.statusSince;
+  }
+  return [...out.values()].sort((x, y) => y.tasks.length - x.tasks.length || x.analyst.name.localeCompare(y.analyst.name));
+}
+
+/** Ready, unassigned subtasks due within `days` days (or already late), per stage. */
+export function unassignedDue(rows: StageRow[], today: string, days: number): { stage: Stage; soon: number; late: number; firstDue: string }[] {
+  const out = new Map<Stage, { stage: Stage; soon: number; late: number; firstDue: string }>();
+  for (const r of rows) {
+    if (!isReadyUnassigned(r) || !r.dueOn || diffDays(today, r.dueOn) > days) continue;
+    const st = r.stage as Stage;
+    let g = out.get(st);
+    if (!g) out.set(st, (g = { stage: st, soon: 0, late: 0, firstDue: r.dueOn }));
+    if (r.dueOn < today) g.late++;
+    else g.soon++;
+    if (r.dueOn < g.firstDue) g.firstDue = r.dueOn;
+  }
+  return STAGES.flatMap((st) => (out.has(st) ? [out.get(st)!] : []));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Capacity (decision 11 Dec 2026): who can take more today, from open Asana work, the usual pace
+// (Asana completions per present day) and today's / tomorrow's attendance.
+
+export type Room = "away" | "full" | "busy" | "room" | "new";
+export const ROOM_LABEL: Record<Room, string> = { away: "Away today", full: "Full", busy: "Busy", room: "Has room", new: "No pace yet" };
+/** Days of work held: below ROOM_DAYS has room, from FULL_DAYS full. */
+export const ROOM_DAYS = 1;
+export const FULL_DAYS = 2.5;
+/** Suggestions stop once a person would hold this many days of work. */
+export const SUGGEST_UP_TO_DAYS = 2;
+/** Past days read for the pace. */
+export const PACE_DAYS = 14;
+
+export interface PersonDays {
+  /** Attendance label today and tomorrow (Present, WFH, Leave, Week off, ...). */
+  today: string;
+  tomorrow: string;
+  /** Works today (present, WFH, training or half day). */
+  inToday: boolean;
+  /** Present days in the pace window (half day = 0.5). */
+  presentDays: number;
+}
+
+export interface CapacityRow {
+  analyst: Analyst;
+  days: PersonDays;
+  open: number;
+  inProgress: number;
+  notStarted: number;
+  blocked: number;
+  done: number;
+  /** Asana completions per present day in the pace window. */
+  pace: number | null;
+  /** Open work ÷ pace: working days of work already held. */
+  daysHeld: number | null;
+  room: Room;
+  /** "stage|inspection type" this person completed in the pace window. */
+  skills: Set<string>;
+  suggested: number;
+}
+
+const skill = (r: Pick<StageRow, "stage" | "inspectionType">) => `${r.stage}|${(r.inspectionType ?? "").trim().toLowerCase()}`;
+
+/**
+ * One row per roster analyst in scope with open or recently completed Asana work. Off-roster
+ * assignees are left out: the app has no attendance for them.
+ */
+export function capacity(rows: StageRow[], who: (r: StageRow) => Analyst | null, days: (key: string) => PersonDays, window: { from: string; to: string }, f: { section?: string; employee?: string } = {}): CapacityRow[] {
+  const out = new Map<string, CapacityRow>();
+  const get = (a: Analyst) => {
+    let c = out.get(a.key);
+    if (!c) out.set(a.key, (c = { analyst: a, days: days(a.key), open: 0, inProgress: 0, notStarted: 0, blocked: 0, done: 0, pace: null, daysHeld: null, room: "new", skills: new Set(), suggested: 0 }));
+    return c;
+  };
+  for (const r of rows) {
+    if (!STAGES.includes(r.stage as Stage)) continue;
+    const a = who(r);
+    if (!a?.employee || !a.employee.isActive || !inScope(a, f)) continue;
+    if (!r.completed) {
+      const c = get(a);
+      c.open++;
+      const g = statusGroup(r.status);
+      if (g === "inProgress" || g === "priority") c.inProgress++;
+      else if (g === "notStarted") c.notStarted++;
+      else if (g === "onHold" || g === "qi") c.blocked++;
+    } else if (doneIn(r, window)) {
+      const c = get(a);
+      c.done++;
+      c.skills.add(skill(r));
+    }
+  }
+  for (const c of out.values()) {
+    c.pace = c.done && c.days.presentDays > 0 ? Math.round((c.done / c.days.presentDays) * 10) / 10 : null;
+    c.daysHeld = c.pace ? Math.round((c.open / c.pace) * 10) / 10 : null;
+    c.room = !c.days.inToday ? "away" : c.daysHeld == null ? "new" : c.daysHeld >= FULL_DAYS ? "full" : c.daysHeld >= ROOM_DAYS ? "busy" : "room";
+  }
+  const order: Record<Room, number> = { room: 0, busy: 1, new: 2, full: 3, away: 4 };
+  return [...out.values()].sort((x, y) => order[x.room] - order[y.room] || (x.daysHeld ?? 99) - (y.daysHeld ?? 99) || x.analyst.name.localeCompare(y.analyst.name));
+}
+
+/**
+ * Who could take each ready, unassigned subtask (soonest due first): someone working today who
+ * completed the same stage and inspection type recently, with the fewest days of work held, until
+ * they would hold SUGGEST_UP_TO_DAYS. A hint for the lead; the app assigns nothing.
+ */
+export function suggestPickups(ready: StageRow[], cap: CapacityRow[]): Map<string, Analyst> {
+  const out = new Map<string, Analyst>();
+  const held = new Map(cap.map((c) => [c.analyst.key, c.open]));
+  for (const r of ready) {
+    let best: CapacityRow | null = null;
+    let bestDays = Infinity;
+    for (const c of cap) {
+      if (!c.days.inToday || !c.pace || !c.skills.has(skill(r))) continue;
+      const d = held.get(c.analyst.key)! / c.pace;
+      if (d >= SUGGEST_UP_TO_DAYS || d >= bestDays) continue;
+      best = c;
+      bestDays = d;
+    }
+    if (!best) continue;
+    out.set(r.gid, best.analyst);
+    held.set(best.analyst.key, held.get(best.analyst.key)! + 1);
+    best.suggested++;
+  }
+  return out;
 }

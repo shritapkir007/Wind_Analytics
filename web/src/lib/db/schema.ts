@@ -388,6 +388,7 @@ export const asanaStageTasks = pgTable(
     team: text("team"), // Analysis Team_W
     section: text("section"),
     status: text("status"), // Subtask Status - Wind
+    statusSince: d("status_since"), // IST date this app first saw the current status (kept while it stays)
     assignee: text("assignee"),
     assigneeEmail: text("assignee_email"),
     assignedOn: d("assigned_on"), // Task Assigned Date

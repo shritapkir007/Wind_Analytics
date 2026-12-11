@@ -8,9 +8,16 @@ import { ColumnChart } from "@/components/charts";
 import { AutoSubmitForm } from "@/components/auto-submit";
 import { MultiSelect } from "@/components/multi-select";
 import { requirePageAccess } from "@/lib/page-guard";
-import { analystData } from "@/lib/domain/analysts";
+import { analystData, personDays } from "@/lib/domain/analysts";
 import {
   analystMatcher,
+  capacity,
+  FULL_DAYS,
+  PACE_DAYS,
+  ROOM_DAYS,
+  ROOM_LABEL,
+  suggestPickups,
+  type Room,
   checkAgainstUserInput,
   completions,
   completionsByDay,
@@ -32,7 +39,7 @@ import {
   type WorkFilters,
 } from "@/lib/analysts";
 import { BOARDS, STAGE_BOARDS } from "@/lib/asana/boards";
-import { diffDays, eachDay, fmtDate, fmtRange } from "@/lib/domain/dates";
+import { addDays, diffDays, eachDay, fmtDate, fmtRange } from "@/lib/domain/dates";
 import { teamLabel } from "@/lib/teams";
 import { fmtNum, fmtPct, type SP } from "@/lib/view";
 
@@ -46,7 +53,9 @@ const VIEWS = [
   { id: "analyst", label: "By analyst" },
   { id: "tasks", label: "Assigned tasks" },
   { id: "unassigned", label: "Ready, unassigned" },
+  { id: "capacity", label: "Capacity" },
 ] as const;
+const ROOM_TONE: Record<Room, "good" | "warning" | "critical" | "muted"> = { room: "good", busy: "muted", new: "muted", full: "critical", away: "muted" };
 type View = (typeof VIEWS)[number]["id"];
 /** Work filters kept in the address bar (several values each, except due and q). */
 const WORK_KEYS = ["stage", "type", "client", "analyst", "status", "due", "q"] as const;
@@ -103,6 +112,11 @@ export default async function Analysts({ searchParams }: { searchParams: Promise
   const ready = rows
     .filter((r) => isReadyUnassigned(r) && matchesWork(r, null, { ...work, analyst: undefined }, parents) && matchesOpen(r, work, today))
     .sort((a, b) => (a.dueOn ?? "9999").localeCompare(b.dueOn ?? "9999") || (a.createdOn ?? "").localeCompare(b.createdOn ?? ""));
+  // capacity: each person's whole Asana load (not narrowed by stage / type), pace from the last two weeks
+  const paceFrom = trackedFrom && addDays(today, -PACE_DAYS) < trackedFrom ? trackedFrom : addDays(today, -PACE_DAYS);
+  const paceWindow = { from: paceFrom, to: addDays(today, -1) };
+  const cap = (paceWindow.from <= paceWindow.to ? capacity(rows, who, personDays(ds, today, paceWindow), paceWindow, scope) : []).filter((c) => !work.analyst?.length || work.analyst.includes(c.analyst.key));
+  const suggested = suggestPickups(ready, cap);
   const done = empty ? [] : completions(inWork, who, period, scope);
   const byDay = empty ? new Map<string, Record<Stage, number>>() : completionsByDay(inWork, who, period, scope);
   // the sheet has no client or WTG: the check follows the analyst filter, then stage / type by work type
@@ -238,7 +252,7 @@ export default async function Analysts({ searchParams }: { searchParams: Promise
             <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4">
               <nav className="flex flex-wrap gap-1 rounded-xl border border-line bg-surface-2 p-1" aria-label="Views">
                 {VIEWS.map((x) => {
-                  const n = x.id === "analyst" ? load.people.length : x.id === "tasks" ? tasks.length : ready.length;
+                  const n = x.id === "analyst" ? load.people.length : x.id === "tasks" ? tasks.length : x.id === "unassigned" ? ready.length : cap.filter((c) => c.room === "room").length;
                   return (
                     <Link key={x.id} href={href({ view: x.id === "analyst" ? null : x.id })} aria-current={view === x.id ? "page" : undefined} className={`rounded-lg px-3 py-1.5 text-[13px] font-medium ${view === x.id ? "bg-accent text-white shadow-sm" : "text-ink-2 hover:text-ink"}`}>
                       {x.label} <span className={view === x.id ? "opacity-80" : "text-muted"}>({fmtNum(n)})</span>
@@ -247,7 +261,7 @@ export default async function Analysts({ searchParams }: { searchParams: Promise
                 })}
               </nav>
               <p className="text-[12.5px] text-muted">
-                {view === "analyst" ? "One row per person, stage and inspection type. Click a name or count for the tasks." : view === "tasks" ? "Every open subtask with an assignee. WTG and Open link to Asana." : "Ready in a stage board's Active section, nobody assigned. Soonest due first."}
+                {view === "analyst" ? "One row per person, stage and inspection type. Click a name or count for the tasks." : view === "tasks" ? "Every open subtask with an assignee. WTG and Open link to Asana." : view === "unassigned" ? "Ready in a stage board's Active section, nobody assigned. Soonest due first, with who could take it." : `Who can take more today: open work against their pace (Asana completions per present day, last ${PACE_DAYS} days).`}
               </p>
             </div>
             <CardBody className="pt-4">
@@ -343,6 +357,7 @@ export default async function Analysts({ searchParams }: { searchParams: Promise
                       { key: "status", header: "Status" },
                       { key: "waiting", header: "Waiting since", align: "right", hideOnMobile: true },
                       { key: "due", header: "Due", align: "right" },
+                      { key: "who", header: "Could take it" },
                       { key: "asana", header: "Assign in Asana" },
                       { key: "insights", header: "Insights", hideOnMobile: true },
                     ]}
@@ -354,12 +369,57 @@ export default async function Analysts({ searchParams }: { searchParams: Promise
                       status: statusCell(t),
                       waiting: ageCell(t.createdOn),
                       due: dueCell(t),
+                      who: suggested.has(t.gid) ? person(suggested.get(t.gid)!) : { v: null, label: "—" },
                       asana: asanaLink(t),
                       insights: insights(t),
                     }))}
                   />
                 ) : (
                   <Empty title="Nothing waiting to be assigned" />
+                ))}
+              {view === "capacity" &&
+                (cap.length ? (
+                  <>
+                    <DataTable
+                      key="capacity"
+                      filename="analyst-capacity"
+                      pageSize={200}
+                      maxHeight="65vh"
+                      columns={[
+                        { key: "name", header: "Analyst" },
+                        { key: "room", header: "Room" },
+                        { key: "today", header: "Today" },
+                        { key: "tomorrow", header: "Tomorrow", hideOnMobile: true },
+                        { key: "open", header: "Open", align: "right" },
+                        { key: "prog", header: "In progress", align: "right", hideOnMobile: true },
+                        { key: "ns", header: "Not started", align: "right", hideOnMobile: true },
+                        { key: "blocked", header: "On hold / QI", align: "right", hideOnMobile: true },
+                        { key: "done", header: `Done (${PACE_DAYS} d)`, align: "right", hideOnMobile: true },
+                        { key: "pace", header: "Pace / day", align: "right", hideOnMobile: true },
+                        { key: "held", header: "Days of work", align: "right" },
+                        { key: "take", header: "Could take", align: "right" },
+                      ]}
+                      rows={cap.map((c) => ({
+                        name: person(c.analyst),
+                        room: { v: ROOM_LABEL[c.room], badge: true, tone: ROOM_TONE[c.room] },
+                        today: { v: c.days.today, tone: c.days.inToday ? undefined : "warning" },
+                        tomorrow: c.days.tomorrow,
+                        open: c.open,
+                        prog: c.inProgress,
+                        ns: c.notStarted,
+                        blocked: { v: c.blocked, tone: c.blocked ? "warning" : undefined },
+                        done: c.done,
+                        pace: c.pace == null ? { v: null, label: "—" } : { v: c.pace, label: c.pace.toFixed(1) },
+                        held: c.daysHeld == null ? { v: null, label: "—" } : { v: c.daysHeld, label: `${c.daysHeld.toFixed(1)} d`, tone: c.daysHeld >= FULL_DAYS ? "critical" : undefined },
+                        take: c.suggested ? { v: c.suggested, label: String(c.suggested), badge: true, tone: "good", href: href({ view: "unassigned" }) } : 0,
+                      }))}
+                    />
+                    <p className="mt-3 text-[12px] text-muted">
+                      Days of work = open ÷ pace. Has room under {ROOM_DAYS} day, Busy up to {FULL_DAYS}, Full from {FULL_DAYS}. Could take = ready, unassigned subtasks of a stage and inspection type the person completed in the last {PACE_DAYS} days, given to whoever holds the least work, while they are in today. A hint for leads: assign in Asana.
+                    </p>
+                  </>
+                ) : (
+                  <Empty title="No analysts with Asana work in scope" />
                 ))}
               <p className="mt-3 flex items-center gap-1.5 text-[12px] text-muted">
                 <ExternalLink size={12} aria-hidden /> Asana links open the task in Asana (read-only here: assign and update there).

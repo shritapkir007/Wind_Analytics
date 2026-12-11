@@ -7,12 +7,14 @@ import { getSettings, type AppSettings } from "./settings";
 import { addDays, eachDay, fmtDate, weekStart } from "./dates";
 import { dayStatus, deliverySummary, employeePerformance, isOverdue, logsOccasionally, previousWorkingDay, type Dataset } from "./metrics";
 import { dispatchNotifications } from "../notify";
+import { analystMatcher, checkAgainstUserInput, STAGE_LABEL, stuckWork, unassignedDue, workload, type StageRow } from "../analysts";
+import { analystData } from "./analysts";
 
 export interface AlertDraft {
   key: string;
   kind: string;
   severity: "critical" | "warning" | "info";
-  subjectType: "employee" | "stream" | "task" | "sync" | "data";
+  subjectType: "employee" | "stream" | "task" | "sync" | "data" | "analyst" | "stage";
   subjectId: string | null;
   title: string;
   message: string;
@@ -21,7 +23,7 @@ export interface AlertDraft {
 
 const pct = (n: number) => `${Math.round(n)}%`;
 
-export function computeAlerts(ds: Dataset, s: AppSettings, sync: { status: string | null; errorIssues: number; error: string | null }): AlertDraft[] {
+export function computeAlerts(ds: Dataset, s: AppSettings, sync: { status: string | null; errorIssues: number; error: string | null }, asana?: { rows: StageRow[]; trackedFrom: string | null }): AlertDraft[] {
   const out: AlertDraft[] = [];
   const t = s.thresholds;
   const on = (k: string) => s.enabledAlerts[k] !== false;
@@ -95,6 +97,8 @@ export function computeAlerts(ds: Dataset, s: AppSettings, sync: { status: strin
     }
   }
 
+  if (asana?.rows.length) out.push(...workloadAlerts(ds, s, asana.rows, asana.trackedFrom));
+
   if (on("sync_failed") && (sync.status === "failed" || sync.status === "partial"))
     out.push({ key: `sync_failed|latest`, kind: "sync_failed", severity: sync.status === "failed" ? "critical" : "warning", subjectType: "sync", subjectId: null, date: today, title: sync.status === "failed" ? "Data sync failed" : "Data sync partially failed", message: sync.error ?? "See Data Sources for details" });
   if (on("data_quality") && sync.errorIssues > 0)
@@ -103,16 +107,52 @@ export function computeAlerts(ds: Dataset, s: AppSettings, sync: { status: strin
   return out;
 }
 
+/** Asana workload alerts: one per person or stage (not per subtask), so they stay readable. */
+function workloadAlerts(ds: Dataset, s: AppSettings, rows: StageRow[], trackedFrom: string | null): AlertDraft[] {
+  const out: AlertDraft[] = [];
+  const t = s.thresholds;
+  const on = (k: string) => s.enabledAlerts[k] !== false;
+  const today = ds.today;
+  const who = analystMatcher(ds.employees);
+  const n = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
+
+  if (on("analyst_overloaded"))
+    for (const w of workload(rows, who, today).people) {
+      if (w.open <= t.analystOpenMax) continue;
+      out.push({ key: `analyst_overloaded|${w.analyst.key}`, kind: "analyst_overloaded", severity: w.open >= 2 * t.analystOpenMax ? "critical" : "warning", subjectType: "analyst", subjectId: w.analyst.key, date: today, title: `${w.analyst.name} — ${w.open} open subtasks`, message: `Above ${t.analystOpenMax}: ${w.inProgress} in progress, ${w.blocked} on hold or quality issue, ${w.overdue} past the customer date` });
+    }
+
+  if (on("work_stuck"))
+    for (const g of stuckWork(rows, who, today, t.stuckDays)) {
+      const hold = g.tasks.filter((r) => /hold/i.test(r.status ?? "")).length;
+      out.push({ key: `work_stuck|${g.analyst.key}`, kind: "work_stuck", severity: "warning", subjectType: "analyst", subjectId: g.analyst.key, date: today, title: `${g.analyst.name} — ${n(g.tasks.length, "subtask")} stuck ${t.stuckDays}+ days`, message: `${hold} on hold, ${g.tasks.length - hold} with a quality issue; oldest since ${fmtDate(g.oldestSince)}. ${g.tasks.slice(0, 3).map((r) => r.wtgName ?? r.gid).join(", ")}${g.tasks.length > 3 ? " …" : ""}` });
+    }
+
+  if (on("unassigned_due"))
+    for (const g of unassignedDue(rows, today, t.unassignedDueDays))
+      out.push({ key: `unassigned_due|${g.stage}`, kind: "unassigned_due", severity: g.late ? "critical" : "warning", subjectType: "stage", subjectId: g.stage, date: today, title: `${STAGE_LABEL[g.stage]} — ${n(g.late + g.soon, "subtask")} unassigned and due`, message: `${g.late} already late, ${g.soon} due within ${n(t.unassignedDueDays, "day")}; first due ${fmtDate(g.firstDue)}. Ready in Asana with nobody assigned.` });
+
+  if (on("asana_input_gap") && trackedFrom) {
+    const from = addDays(weekStart(today), -7);
+    const to = addDays(from, 6);
+    if (from >= trackedFrom)
+      for (const c of checkAgainstUserInput(rows, who, ds.submissions, { from, to }))
+        if (c.flag)
+          out.push({ key: `asana_input_gap|${c.analyst.key}|${c.bucket.id}|${from}`, kind: "asana_input_gap", severity: "info", subjectType: "analyst", subjectId: c.analyst.key, date: to, title: `${c.analyst.name} — ${c.bucket.label}: Asana ${c.asana}, User Input ${c.logged}`, message: `Week of ${fmtDate(from)}: ${c.diff > 0 ? `${c.diff} more logged than completed in Asana` : `${-c.diff} fewer logged than completed in Asana`}` });
+  }
+  return out;
+}
+
 export async function refreshAlerts() {
   const db = await getDb();
-  const [ds, settings] = await Promise.all([getDataset(), getSettings()]);
+  const [ds, settings, asana] = await Promise.all([getDataset(), getSettings(), analystData()]);
   const [last] = await db.select().from(schema.syncRuns).orderBy(desc(schema.syncRuns.id)).limit(1);
   let errorIssues = 0;
   if (last) {
     const [c] = await db.select({ n: count() }).from(schema.syncIssues).where(and(eq(schema.syncIssues.runId, last.id), eq(schema.syncIssues.severity, "error")));
     errorIssues = Number(c?.n ?? 0);
   }
-  const drafts = computeAlerts(ds, settings, { status: last?.status ?? null, errorIssues, error: last?.error ?? null });
+  const drafts = computeAlerts(ds, settings, { status: last?.status ?? null, errorIssues, error: last?.error ?? null }, asana);
   const now = nowIso();
   const existing = new Map((await db.select().from(schema.alerts)).map((a) => [a.key, a]));
   const fresh: AlertDraft[] = [];
